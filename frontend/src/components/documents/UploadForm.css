@@ -1,0 +1,20 @@
+.upload-form__dropzone {
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-2);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.upload-form__dropzone:hover,
+.upload-form__dropzone--active {
+  border-color: var(--color-accent);
+  background: #f5f8ff;
+}

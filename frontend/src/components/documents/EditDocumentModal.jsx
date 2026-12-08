@@ -1,0 +1,96 @@
+import React, { useEffect, useState } from 'react';
+import Modal from '../common/Modal.jsx';
+import Button from '../common/Button.jsx';
+import FormField, { Input, Textarea, Select } from '../common/FormField.jsx';
+
+export function EditDocumentModal({ open, document: doc, categories, onClose, onSave, saving }) {
+  const [title, setTitle] = useState(doc?.title || '');
+  const [description, setDescription] = useState(doc?.description || '');
+  const [categoryId, setCategoryId] = useState(doc?.category?.id || '');
+  const [tags, setTags] = useState((doc?.tags || []).join(', '));
+  const [visibility, setVisibility] = useState(doc?.visibility || 'public');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (open && doc) {
+      setTitle(doc.title || '');
+      setDescription(doc.description || '');
+      setCategoryId(doc.category?.id || '');
+      setTags((doc.tags || []).join(', '));
+      setVisibility(doc.visibility || 'public');
+      setError('');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, doc]);
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (!title.trim()) {
+      setError('Title is required.');
+      return;
+    }
+    setError('');
+    onSave({
+      title: title.trim(),
+      description: description.trim(),
+      category_id: categoryId || null,
+      tags: tags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      visibility,
+    });
+  }
+
+  return (
+    <Modal
+      open={open}
+      title="Edit Document"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={handleSubmit} loading={saving}>
+            Save Changes
+          </Button>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit}>
+        <FormField label="Title" required error={error} htmlFor="edit-doc-title">
+          <Input id="edit-doc-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </FormField>
+        <FormField label="Description" htmlFor="edit-doc-description">
+          <Textarea
+            id="edit-doc-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Category" htmlFor="edit-doc-category">
+          <Select id="edit-doc-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <option value="">Uncategorized</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+        <FormField label="Visibility" htmlFor="edit-doc-visibility">
+          <Select id="edit-doc-visibility" value={visibility} onChange={(e) => setVisibility(e.target.value)}>
+            <option value="public">Public — all employees</option>
+            <option value="restricted">Restricted — specific users</option>
+          </Select>
+        </FormField>
+        <FormField label="Tags" htmlFor="edit-doc-tags" hint="Comma-separated">
+          <Input id="edit-doc-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
+        </FormField>
+      </form>
+    </Modal>
+  );
+}
+
+export default EditDocumentModal;

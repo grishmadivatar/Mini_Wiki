@@ -1,0 +1,32 @@
+.document-filter-bar {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.document-filter-bar__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  color: var(--color-text-muted);
+}
+
+.document-filter-bar__search .input {
+  border: none;
+  padding: 10px 0;
+}
+
+.document-filter-bar__search .input:focus {
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .document-filter-bar {
+    grid-template-columns: 1fr;
+  }
+}

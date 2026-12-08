@@ -1,0 +1,26 @@
+.search-result-card {
+  display: block;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-3);
+  color: var(--color-text);
+  margin-bottom: var(--space-2);
+}
+
+.search-result-card:hover {
+  box-shadow: var(--shadow-elevated);
+  text-decoration: none;
+}
+
+.search-result-card__title {
+  margin: 0;
+  color: var(--color-navy);
+}
+
+.search-result-card__excerpt {
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+  margin: var(--space-1) 0;
+}

@@ -1,0 +1,33 @@
+networks:
+  mini-wiki-net:
+    driver: bridge
+
+volumes:
+  mini_wiki_pgdata:
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: mini-wiki-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mini_wiki_user
+      POSTGRES_PASSWORD: mini_wiki_password
+      POSTGRES_DB: mini_wiki
+    ports:
+      - "5432:5432"
+    volumes:
+      - mini_wiki_pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - mini-wiki-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mini_wiki_user -d mini_wiki"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+# NOTE: Only PostgreSQL (with the pgvector extension) runs in Docker. The FastAPI backend
+# and the React/Vite frontend are intended to run directly on your local machine (see
+# docs/LOCAL_SETUP.md) so they are easy to edit, debug, and hot-reload during development.
+# Start the database with:  docker compose up -d

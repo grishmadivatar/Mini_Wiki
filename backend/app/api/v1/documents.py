@@ -1,0 +1,169 @@
+"""Document management endpoints: upload, list, retrieve, update, delete, summarize,
+recommendations. Upload/update/delete are admin-only; viewing is permission-filtered."""
+from datetime import date
+from typing import Optional
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
+from sqlalchemy.orm import Session
+
+from app.ai.rag_pipeline import ingest_document
+from app.core.dependencies import get_current_user, require_admin
+from app.database.connection import get_db, session_scope
+from app.models.document import DocumentVisibility
+from app.models.user import User
+from app.repositories import audit_repository, document_repository
+from app.schemas.document import (
+    DocumentListResponse,
+    DocumentOut,
+    DocumentUpdate,
+    RecommendationItem,
+    SummarizeResponse,
+)
+from app.services.document_service import InvalidFileError, create_document, delete_document, grant_permissions, save_uploaded_file
+from app.services.recommendation_service import recommend_related_documents
+from app.services.summarization_service import summarize_document
+
+router = APIRouter(prefix="/documents", tags=["documents"])
+
+
+def _run_ingestion_job(document_id: str) -> None:
+    """Runs in a BackgroundTask: needs its own DB session since the request session
+    will already be closed by the time this executes."""
+    with session_scope() as db:
+        document = document_repository.get_by_id(db, document_id)
+        if document is not None:
+            ingest_document(db, document)
+
+
+def _require_access(db: Session, document, user: User):
+    if not document_repository.can_user_access(db, document, user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this document")
+
+
+@router.post("/upload", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
+def upload_document(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    title: str = Form(...),
+    description: Optional[str] = Form(None),
+    category_id: Optional[str] = Form(None),
+    tags: Optional[str] = Form(None),
+    visibility: DocumentVisibility = Form(DocumentVisibility.PUBLIC),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    try:
+        stored_path, file_type, file_size = save_uploaded_file(file)
+    except InvalidFileError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    tag_list = [t.strip() for t in tags.split(",")] if tags else []
+    document = create_document(
+        db,
+        title=title,
+        description=description,
+        file_name=file.filename,
+        file_path=stored_path,
+        file_type=file_type,
+        file_size=file_size,
+        category_id=category_id,
+        uploaded_by=current_user.id,
+        tags=tag_list,
+        visibility=visibility,
+    )
+    audit_repository.log(
+        db, user_id=current_user.id, action="document.upload", resource_type="document", resource_id=document.id
+    )
+    # Automatically trigger the AI ingestion pipeline for the newly uploaded document.
+    background_tasks.add_task(_run_ingestion_job, document.id)
+    return DocumentOut.model_validate(document)
+
+
+@router.get("", response_model=DocumentListResponse)
+def list_documents(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    category_id: Optional[str] = None,
+    q: Optional[str] = None,
+    from_date: Optional[date] = None,
+    to_date: Optional[date] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    items, total = document_repository.list_documents(
+        db, user=current_user, category_id=category_id, q=q, from_date=from_date, to_date=to_date, page=page, page_size=page_size
+    )
+    return DocumentListResponse(
+        items=[DocumentOut.model_validate(d) for d in items], total=total, page=page, page_size=page_size
+    )
+
+
+@router.get("/{document_id}", response_model=DocumentOut)
+def get_document(document_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    document = document_repository.get_by_id(db, document_id)
+    if not document:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    _require_access(db, document, current_user)
+    return DocumentOut.model_validate(document)
+
+
+@router.put("/{document_id}", response_model=DocumentOut)
+def update_document_endpoint(
+    document_id: str, payload: DocumentUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_admin)
+):
+    document = document_repository.get_by_id(db, document_id)
+    if not document:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+    document = document_repository.update(
+        db,
+        document,
+        title=payload.title,
+        description=payload.description,
+        category_id=payload.category_id,
+        visibility=payload.visibility,
+    )
+    if payload.tags is not None:
+        document_repository.set_tags(db, document, payload.tags)
+    if payload.permitted_user_ids is not None:
+        grant_permissions(db, document, payload.permitted_user_ids)
+
+    audit_repository.log(
+        db, user_id=current_user.id, action="document.update", resource_type="document", resource_id=document.id
+    )
+    return DocumentOut.model_validate(document)
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document_endpoint(
+    document_id: str, db: Session = Depends(get_db), current_user: User = Depends(require_admin)
+):
+    document = document_repository.get_by_id(db, document_id)
+    if not document:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    audit_repository.log(
+        db, user_id=current_user.id, action="document.delete", resource_type="document", resource_id=document.id
+    )
+    delete_document(db, document)
+
+
+@router.post("/{document_id}/summarize", response_model=SummarizeResponse)
+def summarize_document_endpoint(
+    document_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    document = document_repository.get_by_id(db, document_id)
+    if not document:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    _require_access(db, document, current_user)
+    return summarize_document(document)
+
+
+@router.get("/{document_id}/recommendations", response_model=list[RecommendationItem])
+def recommendations_endpoint(
+    document_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    document = document_repository.get_by_id(db, document_id)
+    if not document:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    _require_access(db, document, current_user)
+    return recommend_related_documents(db, document=document, user=current_user)

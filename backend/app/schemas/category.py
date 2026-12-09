@@ -24,4 +24,5 @@ class CategoryOut(CategoryBase):
 
     id: str
     document_count: int = 0
+    article_count: int = 0
     created_at: datetime

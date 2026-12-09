@@ -14,6 +14,7 @@ router = APIRouter(prefix="/categories", tags=["categories"])
 def _to_out(db: Session, category) -> CategoryOut:
     out = CategoryOut.model_validate(category)
     out.document_count = category_repository.document_count(db, category.id)
+    out.article_count = category_repository.article_count(db, category.id)
     return out
 
 

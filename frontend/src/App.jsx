@@ -3,10 +3,15 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/layout/AppLayout.jsx';
 import ProtectedRoute from './routes/ProtectedRoute.jsx';
 import { useAuth } from './hooks/useAuth.js';
+import { ROLES } from './utils/constants';
 
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Dashboard from './pages/Dashboard.jsx';
+import Articles from './pages/Articles.jsx';
+import ArticleDetails from './pages/ArticleDetails.jsx';
+import ArticleEditor from './pages/ArticleEditor.jsx';
+import ArticleVersionCompare from './pages/ArticleVersionCompare.jsx';
 import KnowledgeBase from './pages/KnowledgeBase.jsx';
 import DocumentDetails from './pages/DocumentDetails.jsx';
 import UploadDocument from './pages/UploadDocument.jsx';
@@ -38,6 +43,25 @@ function App() {
         }
       >
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/articles" element={<Articles />} />
+        <Route
+          path="/articles/new"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.EDITOR]}>
+              <ArticleEditor />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/articles/:id" element={<ArticleDetails />} />
+        <Route
+          path="/articles/:id/edit"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.EDITOR]}>
+              <ArticleEditor />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/articles/:id/compare" element={<ArticleVersionCompare />} />
         <Route path="/knowledge-base" element={<KnowledgeBase />} />
         <Route path="/knowledge-base/:id" element={<DocumentDetails />} />
         <Route

@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Users, Trash2 } from 'lucide-react';
+import { Users, Trash2, UserPlus } from 'lucide-react';
 import Card from '../components/common/Card.jsx';
 import Badge from '../components/common/Badge.jsx';
+import Button from '../components/common/Button.jsx';
 import Spinner from '../components/common/Spinner.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
-import { ConfirmDialog } from '../components/common/Modal.jsx';
-import { Select } from '../components/common/FormField.jsx';
+import Modal, { ConfirmDialog } from '../components/common/Modal.jsx';
+import FormField, { Input, Select } from '../components/common/FormField.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 import { useToast } from '../components/common/ToastProvider.jsx';
 import adminService from '../services/adminService';
@@ -23,6 +24,14 @@ export function AdminUsers() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newRole, setNewRole] = useState(ROLES.VIEWER);
+  const [newPassword, setNewPassword] = useState('');
+  const [createErrors, setCreateErrors] = useState({});
+  const [creating, setCreating] = useState(false);
+
   useEffect(() => {
     load();
   }, []);
@@ -37,6 +46,43 @@ export function AdminUsers() {
       setError(getErrorMessage(err, 'Could not load users.'));
     } finally {
       setLoading(false);
+    }
+  }
+
+  function openCreateModal() {
+    setNewName('');
+    setNewEmail('');
+    setNewRole(ROLES.VIEWER);
+    setNewPassword('');
+    setCreateErrors({});
+    setCreateOpen(true);
+  }
+
+  async function handleCreateUser(e) {
+    e.preventDefault();
+    const errs = {};
+    if (!newName.trim()) errs.name = 'Name is required.';
+    if (!newEmail.trim()) errs.email = 'Email is required.';
+    else if (!/^\S+@\S+\.\S+$/.test(newEmail.trim())) errs.email = 'Enter a valid email.';
+    if (newPassword && newPassword.length < 6) errs.password = 'Password must be at least 6 characters.';
+    setCreateErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setCreating(true);
+    try {
+      const created = await adminService.createUser({
+        name: newName.trim(),
+        email: newEmail.trim(),
+        role: newRole,
+        ...(newPassword ? { password: newPassword } : {}),
+      });
+      setUsers((prev) => [created, ...prev]);
+      toast.success(`User "${created.full_name}" created as ${created.role}.`);
+      setCreateOpen(false);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not create user.'));
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -88,8 +134,11 @@ export function AdminUsers() {
           <h1>
             <Users size={22} /> User Management
           </h1>
-          <p className="page-subtitle">Manage roles and access for all platform users.</p>
+          <p className="page-subtitle">Create users and manage ADMIN / EDITOR / VIEWER access roles.</p>
         </div>
+        <Button icon={UserPlus} onClick={openCreateModal}>
+          Create User
+        </Button>
       </div>
 
       {loading ? (
@@ -123,8 +172,9 @@ export function AdminUsers() {
                       onChange={(e) => handleRoleChange(u, e.target.value)}
                       style={{ width: 140 }}
                     >
-                      <option value={ROLES.EMPLOYEE}>employee</option>
-                      <option value={ROLES.ADMIN}>admin</option>
+                      <option value={ROLES.VIEWER}>VIEWER</option>
+                      <option value={ROLES.EDITOR}>EDITOR</option>
+                      <option value={ROLES.ADMIN}>ADMIN</option>
                     </Select>
                   </td>
                   <td>
@@ -159,6 +209,51 @@ export function AdminUsers() {
           </table>
         </Card>
       )}
+
+      <Modal
+        open={createOpen}
+        title="Create User"
+        onClose={() => setCreateOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)} disabled={creating}>
+              Cancel
+            </Button>
+            <Button onClick={handleCreateUser} loading={creating}>
+              Create User
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleCreateUser} noValidate>
+          <FormField label="Name" required error={createErrors.name} htmlFor="new-user-name">
+            <Input id="new-user-name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          </FormField>
+          <FormField label="Email" required error={createErrors.email} htmlFor="new-user-email">
+            <Input id="new-user-email" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+          </FormField>
+          <FormField label="Role" required htmlFor="new-user-role">
+            <Select id="new-user-role" value={newRole} onChange={(e) => setNewRole(e.target.value)}>
+              <option value={ROLES.VIEWER}>VIEWER (Read-only)</option>
+              <option value={ROLES.EDITOR}>EDITOR (Create &amp; Edit Articles)</option>
+              <option value={ROLES.ADMIN}>ADMIN (Full Governance)</option>
+            </Select>
+          </FormField>
+          <FormField
+            label="Password"
+            error={createErrors.password}
+            htmlFor="new-user-password"
+            hint="Optional for simplified creation; required if user will sign in with password"
+          >
+            <Input
+              id="new-user-password"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+          </FormField>
+        </form>
+      </Modal>
 
       <ConfirmDialog
         open={!!deleteTarget}

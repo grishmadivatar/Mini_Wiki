@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import Spinner from '../components/common/Spinner.jsx';
 import { ROLES } from '../utils/constants';
 
-export function ProtectedRoute({ children, adminOnly = false }) {
+export function ProtectedRoute({ children, adminOnly = false, allowedRoles = null }) {
   const { user, token, loading } = useAuth();
   const location = useLocation();
 
@@ -17,6 +17,10 @@ export function ProtectedRoute({ children, adminOnly = false }) {
   }
 
   if (adminOnly && user.role !== ROLES.ADMIN) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/dashboard" replace />;
   }
 

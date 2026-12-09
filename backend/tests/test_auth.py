@@ -2,9 +2,10 @@
 from tests.conftest import auth_headers, make_admin, register_user
 
 
-def test_register_creates_employee_by_default(client):
+def test_register_creates_viewer_by_default(client):
     data = register_user(client, "alice@example.com")
-    assert data["user"]["role"] == "employee"
+    assert data["user"]["role"] == "viewer"
+    assert data["user"]["name"] == "Test User"
     assert "access_token" in data
 
 

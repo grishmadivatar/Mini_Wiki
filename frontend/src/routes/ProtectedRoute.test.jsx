@@ -31,6 +31,14 @@ function renderWithRoute(initialPath = '/protected') {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/editor-area"
+          element={
+            <ProtectedRoute allowedRoles={['admin', 'editor']}>
+              <div>Editor Content</div>
+            </ProtectedRoute>
+          }
+        />
       </Routes>
     </MemoryRouter>
   );
@@ -71,5 +79,23 @@ describe('ProtectedRoute', () => {
     });
     renderWithRoute('/admin-only');
     expect(screen.getByText('Admin Content')).toBeInTheDocument();
+  });
+
+  it('allows editors to access editor routes and blocks viewers', () => {
+    mockUseAuth.mockReturnValue({
+      user: { id: '2', role: 'editor' },
+      token: 'tok',
+      loading: false,
+    });
+    renderWithRoute('/editor-area');
+    expect(screen.getByText('Editor Content')).toBeInTheDocument();
+
+    mockUseAuth.mockReturnValue({
+      user: { id: '3', role: 'viewer' },
+      token: 'tok',
+      loading: false,
+    });
+    renderWithRoute('/editor-area');
+    expect(screen.getByText('Dashboard Page')).toBeInTheDocument();
   });
 });

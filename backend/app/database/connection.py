@@ -1,5 +1,5 @@
 """Database engine/session setup. Supports PostgreSQL (with pgvector) in production
-and falls back gracefully so the same code works against SQLite in unit tests."""
+and SQLite for lightweight local development and unit tests."""
 from contextlib import contextmanager
 from typing import Generator
 
@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 
-engine = create_engine(settings.DATABASE_URL, pool_pre_ping=True, future=True)
+_is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+_engine_kwargs = (
+    {"connect_args": {"check_same_thread": False}} if _is_sqlite else {"pool_pre_ping": True}
+)
+
+engine = create_engine(settings.DATABASE_URL, future=True, **_engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 

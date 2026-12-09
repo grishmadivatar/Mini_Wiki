@@ -69,8 +69,8 @@ export function AuthProvider({ children }) {
   );
 
   const register = useCallback(
-    async (email, full_name, password) => {
-      const data = await authService.register(email, full_name, password);
+    async (email, full_name, password, role) => {
+      const data = await authService.register(email, full_name, password, role);
       persistSession(data);
       return data;
     },

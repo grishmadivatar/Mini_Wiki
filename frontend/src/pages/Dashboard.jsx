@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FileStack, FolderKanban, MessageSquareText, Search as SearchIcon, Clock } from 'lucide-react';
+import { BookText, FileStack, FolderKanban, MessageSquareText, Search as SearchIcon, Clock } from 'lucide-react';
 import Card from '../components/common/Card.jsx';
 import Button from '../components/common/Button.jsx';
 import Spinner from '../components/common/Spinner.jsx';
 import StatCard from '../components/dashboard/StatCard.jsx';
 import RecentDocumentsList from '../components/dashboard/RecentDocumentsList.jsx';
 import RecommendedList from '../components/dashboard/RecommendedList.jsx';
+import ArticleCard from '../components/articles/ArticleCard.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import articleService from '../services/articleService';
 import documentService from '../services/documentService';
 import categoryService from '../services/categoryService';
 import { getErrorMessage, getRecentDocumentIds } from '../utils/helpers';
@@ -18,6 +20,7 @@ export function Dashboard() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [articlesData, setArticlesData] = useState({ items: [], total: 0 });
   const [documentsData, setDocumentsData] = useState({ items: [], total: 0 });
   const [categories, setCategories] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
@@ -30,11 +33,13 @@ export function Dashboard() {
       setLoading(true);
       setError('');
       try {
-        const [docsRes, categoriesRes] = await Promise.all([
+        const [artsRes, docsRes, categoriesRes] = await Promise.all([
+          articleService.list({ page: 1, page_size: 5 }),
           documentService.list({ page: 1, page_size: 5 }),
           categoryService.list(),
         ]);
         if (cancelled) return;
+        setArticlesData(artsRes);
         setDocumentsData(docsRes);
         setCategories(categoriesRes);
 
@@ -89,7 +94,7 @@ export function Dashboard() {
           <form className="row" onSubmit={handleSearchSubmit} style={{ marginBottom: 24 }}>
             <input
               className="input"
-              placeholder="Search the knowledge base…"
+              placeholder="Search articles & documents…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -103,11 +108,28 @@ export function Dashboard() {
             </Link>
           </form>
 
-          <div className="grid grid-cols-3" style={{ marginBottom: 24 }}>
+          <div className="grid grid-cols-4" style={{ marginBottom: 24 }}>
+            <StatCard label="Wiki Articles" value={articlesData.total} icon={BookText} />
             <StatCard label="Accessible Documents" value={documentsData.total} icon={FileStack} />
             <StatCard label="Categories" value={categories.length} icon={FolderKanban} />
             <StatCard label="Recently Viewed" value={getRecentDocumentIds().length} icon={Clock} />
           </div>
+
+          <Card style={{ marginBottom: 24 }}>
+            <div className="row-between" style={{ marginBottom: 12 }}>
+              <h2 style={{ margin: 0 }}>Recent Wiki Articles</h2>
+              <Link to="/articles">View all articles →</Link>
+            </div>
+            {articlesData.items.length === 0 ? (
+              <EmptyState title="No articles yet" message="Wiki articles will appear here once created." />
+            ) : (
+              <div className="stack">
+                {articlesData.items.map((article) => (
+                  <ArticleCard key={article.id} article={article} />
+                ))}
+              </div>
+            )}
+          </Card>
 
           <div className="grid grid-cols-2">
             <Card>

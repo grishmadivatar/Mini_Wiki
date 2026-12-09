@@ -5,6 +5,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.models.article import Article, ArticleStatus
 from app.models.category import Category
 from app.models.document import Document, DocumentStatus
 from app.models.user import User, UserRole
@@ -23,6 +24,30 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStats:
     processed = count_status(DocumentStatus.PROCESSED)
     pending = count_status(DocumentStatus.UPLOADED) + count_status(DocumentStatus.PROCESSING)
     failed = count_status(DocumentStatus.FAILED)
+
+    total_articles = db.scalar(select(func.count(Article.id)).where(Article.is_deleted.is_(False))) or 0
+    published_articles = (
+        db.scalar(
+            select(func.count(Article.id)).where(
+                Article.is_deleted.is_(False), Article.status == ArticleStatus.PUBLISHED
+            )
+        )
+        or 0
+    )
+    draft_articles = (
+        db.scalar(
+            select(func.count(Article.id)).where(Article.is_deleted.is_(False), Article.status == ArticleStatus.DRAFT)
+        )
+        or 0
+    )
+    archived_articles = (
+        db.scalar(
+            select(func.count(Article.id)).where(
+                Article.is_deleted.is_(False), Article.status == ArticleStatus.ARCHIVED
+            )
+        )
+        or 0
+    )
 
     category_rows = db.execute(
         select(Category.name, func.count(Document.id))
@@ -46,6 +71,10 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStats:
         processed_documents=processed,
         pending_documents=pending,
         failed_documents=failed,
+        total_articles=total_articles,
+        published_articles=published_articles,
+        draft_articles=draft_articles,
+        archived_articles=archived_articles,
         category_stats=category_stats,
         recent_uploads=[DocumentOut.model_validate(doc) for doc in recent_uploads],
         generated_at=datetime.now(timezone.utc),

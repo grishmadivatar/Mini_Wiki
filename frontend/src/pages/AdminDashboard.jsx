@@ -80,9 +80,9 @@ export function AdminDashboard() {
 
       <div className="grid grid-cols-4" style={{ marginBottom: 24 }}>
         <StatCard label="Total Users" value={data.total_users} icon={Users} />
+        <StatCard label="Wiki Articles" value={data.total_articles ?? 0} icon={FileStack} />
         <StatCard label="Total Documents" value={data.total_documents} icon={FileStack} />
-        <StatCard label="Processed" value={data.processed_documents} icon={CheckCircle2} tone="success" />
-        <StatCard label="Pending" value={data.pending_documents} icon={Clock} tone="warning" />
+        <StatCard label="Processed Docs" value={data.processed_documents} icon={CheckCircle2} tone="success" />
       </div>
 
       <div className="grid grid-cols-2">

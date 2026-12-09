@@ -6,19 +6,23 @@ import Spinner from '../components/common/Spinner.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import SearchModeToggle from '../components/search/SearchModeToggle.jsx';
 import SearchResultCard from '../components/search/SearchResultCard.jsx';
+import ArticleCard from '../components/articles/ArticleCard.jsx';
 import { Select } from '../components/common/FormField.jsx';
+import articleService from '../services/articleService';
 import categoryService from '../services/categoryService';
 import searchService from '../services/searchService';
 import { getErrorMessage } from '../utils/helpers';
 
 export function Search() {
   const [searchParams] = useSearchParams();
-  const [mode, setMode] = useState('keyword');
+  const [mode, setMode] = useState('articles');
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [categoryId, setCategoryId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [tags, setTags] = useState('');
   const [categories, setCategories] = useState([]);
   const [results, setResults] = useState(null);
+  const [articleResults, setArticleResults] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
@@ -36,21 +40,34 @@ export function Search() {
 
   async function handleSearch(initialQuery) {
     const q = (initialQuery ?? query).trim();
-    if (!q) return;
+    if (mode !== 'articles' && !q) return;
+    if (mode === 'articles' && !q && !categoryId && !statusFilter && !tags.trim()) return;
+
     setLoading(true);
     setError('');
     setHasSearched(true);
     try {
-      let res;
-      if (mode === 'semantic') {
-        res = await searchService.semantic(q);
+      if (mode === 'articles') {
+        const params = {};
+        if (q) params.q = q;
+        if (categoryId) params.category = categoryId;
+        if (statusFilter) params.status = statusFilter;
+        if (tags.trim()) params.tag = tags.trim();
+        const res = await articleService.search(params);
+        setArticleResults(res);
+        setResults(null);
+      } else if (mode === 'semantic') {
+        const res = await searchService.semantic(q);
+        setResults(res);
+        setArticleResults(null);
       } else {
         const params = { q };
         if (categoryId) params.category_id = categoryId;
         if (tags.trim()) params.tags = tags.trim();
-        res = await searchService.keyword(params);
+        const res = await searchService.keyword(params);
+        setResults(res);
+        setArticleResults(null);
       }
-      setResults(res);
     } catch (err) {
       setError(getErrorMessage(err, 'Search failed. Please try again.'));
     } finally {
@@ -70,7 +87,9 @@ export function Search() {
           <h1>
             <SearchIcon size={22} /> Search
           </h1>
-          <p className="page-subtitle">Find documents using keyword or AI-powered semantic search.</p>
+          <p className="page-subtitle">
+            Search Wiki Articles by keyword, tag, category, and status, or search uploaded files.
+          </p>
         </div>
         <SearchModeToggle mode={mode} onChange={setMode} />
       </div>
@@ -79,14 +98,21 @@ export function Search() {
         <input
           className="input"
           style={{ flex: 2, minWidth: 220 }}
-          placeholder={mode === 'semantic' ? 'Ask a natural-language question…' : 'Search by keyword…'}
+          placeholder={
+            mode === 'semantic'
+              ? 'Ask a natural-language question…'
+              : mode === 'articles'
+              ? 'Search articles by title or keyword…'
+              : 'Search uploaded documents by keyword…'
+          }
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        {mode === 'keyword' ? (
+        {mode !== 'semantic' ? (
           <>
             <Select
-              style={{ flex: 1, minWidth: 160 }}
+              aria-label="Category"
+              style={{ flex: 1, minWidth: 150 }}
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
             >
@@ -97,9 +123,22 @@ export function Search() {
                 </option>
               ))}
             </Select>
+            {mode === 'articles' ? (
+              <Select
+                aria-label="Status"
+                style={{ flex: 1, minWidth: 140 }}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">All statuses</option>
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="archived">Archived</option>
+              </Select>
+            ) : null}
             <input
               className="input"
-              style={{ flex: 1, minWidth: 160 }}
+              style={{ flex: 1, minWidth: 150 }}
               placeholder="Tags (comma-separated)"
               value={tags}
               onChange={(e) => setTags(e.target.value)}
@@ -119,8 +158,21 @@ export function Search() {
         <EmptyState
           icon={SearchIcon}
           title="Search your knowledge base"
-          message="Enter a keyword or question above to get started."
+          message="Enter a keyword, tag, category, or status above to get started."
         />
+      ) : mode === 'articles' && articleResults ? (
+        articleResults.items.length === 0 ? (
+          <EmptyState icon={SearchX} title="No matching articles" message="Try different keywords or filters." />
+        ) : (
+          <div className="stack">
+            <p className="text-muted">
+              {articleResults.total} article{articleResults.total === 1 ? '' : 's'} found
+            </p>
+            {articleResults.items.map((article) => (
+              <ArticleCard key={article.id} article={article} />
+            ))}
+          </div>
+        )
       ) : results && results.results.length === 0 ? (
         <EmptyState icon={SearchX} title="No results found" message="Try a different query or search mode." />
       ) : results ? (

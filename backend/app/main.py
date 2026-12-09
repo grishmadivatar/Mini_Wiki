@@ -9,9 +9,15 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1 import api_router
 from app.core.config import settings
+from app.database.base import Base
+from app.database.connection import engine
+import app.models  # noqa: F401
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("mini_wiki")
+
+if settings.DATABASE_URL.startswith("sqlite"):
+    Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -63,3 +69,5 @@ def health_check():
 
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+if settings.API_V1_PREFIX != "/api":
+    app.include_router(api_router, prefix="/api", include_in_schema=False)

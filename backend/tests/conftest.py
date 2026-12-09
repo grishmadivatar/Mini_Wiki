@@ -1,6 +1,12 @@
 """Shared pytest fixtures: an isolated in-memory SQLite database (via our cross-dialect
 Vector column), a TestClient with dependency overrides, and a fast deterministic embedding
 stub so tests never depend on network access or a real LLM."""
+import os
+
+os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
+os.environ.setdefault("SYNC_DATABASE_URL", "sqlite:///:memory:")
+os.environ.setdefault("PGVECTOR_ENABLED", "false")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -45,6 +51,7 @@ def client(TestingSessionLocal, monkeypatch):
             session.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    monkeypatch.setattr("app.database.connection.SessionLocal", TestingSessionLocal)
 
     # Avoid any network access / heavy ML deps in tests: use a tiny deterministic embedder.
     from app.ai import embeddings as embeddings_module

@@ -18,6 +18,10 @@ class AdminDashboardStats(BaseModel):
     processed_documents: int
     pending_documents: int
     failed_documents: int
+    total_articles: int = 0
+    published_articles: int = 0
+    draft_articles: int = 0
+    archived_articles: int = 0
     category_stats: List[CategoryStat]
     recent_uploads: List[DocumentOut]
     generated_at: datetime

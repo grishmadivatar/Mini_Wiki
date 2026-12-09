@@ -15,6 +15,7 @@ class Category(Base, TimestampMixin):
     description: Mapped[str] = mapped_column(Text, nullable=True)
 
     documents = relationship("Document", back_populates="category")
+    articles = relationship("Article", back_populates="category")
 
     def __repr__(self) -> str:
         return f"<Category {self.name}>"

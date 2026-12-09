@@ -5,5 +5,12 @@ export const MAX_RECENT_DOCS = 5;
 
 export const ROLES = {
   ADMIN: 'admin',
-  EMPLOYEE: 'employee',
+  EDITOR: 'editor',
+  VIEWER: 'viewer',
+};
+
+export const ARTICLE_STATUSES = {
+  DRAFT: 'draft',
+  PUBLISHED: 'published',
+  ARCHIVED: 'archived',
 };

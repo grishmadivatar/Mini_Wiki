@@ -4,6 +4,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.models.article import Article
 from app.models.category import Category
 from app.models.document import Document
 
@@ -22,6 +23,15 @@ def list_all(db: Session) -> list[Category]:
 
 def document_count(db: Session, category_id: str) -> int:
     return db.scalar(select(func.count(Document.id)).where(Document.category_id == category_id)) or 0
+
+
+def article_count(db: Session, category_id: str) -> int:
+    return (
+        db.scalar(
+            select(func.count(Article.id)).where(Article.category_id == category_id, Article.is_deleted.is_(False))
+        )
+        or 0
+    )
 
 
 def create(db: Session, *, name: str, description: Optional[str]) -> Category:

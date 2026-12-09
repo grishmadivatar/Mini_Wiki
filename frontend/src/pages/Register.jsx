@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookMarked, UserPlus } from 'lucide-react';
-import FormField, { Input } from '../components/common/FormField.jsx';
+import FormField, { Input, Select } from '../components/common/FormField.jsx';
 import Button from '../components/common/Button.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 import { useToast } from '../components/common/ToastProvider.jsx';
 import { getErrorMessage } from '../utils/helpers';
+import { ROLES } from '../utils/constants';
 
 export function Register() {
   const { register } = useAuth();
@@ -13,6 +14,7 @@ export function Register() {
   const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [role, setRole] = useState(ROLES.VIEWER);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState({});
@@ -35,7 +37,7 @@ export function Register() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await register(email.trim(), fullName.trim(), password);
+      await register(email.trim(), fullName.trim(), password, role);
       toast.success('Account created! Welcome to Mini Wiki.');
       navigate('/dashboard', { replace: true });
     } catch (err) {
@@ -55,7 +57,7 @@ export function Register() {
         <h2>Create your account</h2>
         <p className="text-muted">Join your organization's knowledge base portal.</p>
         <form onSubmit={handleSubmit} noValidate>
-          <FormField label="Full Name" required error={errors.fullName} htmlFor="register-name">
+          <FormField label="Name" required error={errors.fullName} htmlFor="register-name">
             <Input id="register-name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
           </FormField>
           <FormField label="Email" required error={errors.email} htmlFor="register-email">
@@ -66,6 +68,13 @@ export function Register() {
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="username"
             />
+          </FormField>
+          <FormField label="Role" htmlFor="register-role">
+            <Select id="register-role" value={role} onChange={(e) => setRole(e.target.value)}>
+              <option value={ROLES.VIEWER}>VIEWER (Read-only)</option>
+              <option value={ROLES.EDITOR}>EDITOR (Create &amp; Edit Articles)</option>
+              <option value={ROLES.ADMIN}>ADMIN (Full Governance)</option>
+            </Select>
           </FormField>
           <FormField label="Password" required error={errors.password} htmlFor="register-password">
             <Input

@@ -17,7 +17,9 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
 def register(payload: UserCreate, db: Session = Depends(get_db)):
     try:
-        user = register_user(db, email=payload.email, full_name=payload.full_name, password=payload.password)
+        user = register_user(
+            db, email=payload.email, full_name=payload.full_name, password=payload.password, role=payload.role
+        )
     except EmailAlreadyRegisteredError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { FolderKanban, Plus, Pencil, Trash2, FolderX } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { FolderKanban, Plus, Pencil, Trash2, FolderX, ArrowRight } from 'lucide-react';
 import Card from '../components/common/Card.jsx';
 import Button from '../components/common/Button.jsx';
 import Spinner from '../components/common/Spinner.jsx';
@@ -134,22 +135,31 @@ export function Categories() {
             <Card key={category.id}>
               <div className="row-between">
                 <h3>{category.name}</h3>
-                <span className="text-muted">{category.document_count} docs</span>
+                <span className="text-muted" style={{ fontSize: '0.82rem' }}>
+                  {category.article_count ?? 0} articles · {category.document_count} docs
+                </span>
               </div>
               <p className="text-muted">{category.description || 'No description provided.'}</p>
               <p className="text-muted" style={{ fontSize: '0.78rem' }}>
                 Created {formatDate(category.created_at)}
               </p>
-              {isAdmin ? (
-                <div className="row">
-                  <Button variant="secondary" icon={Pencil} onClick={() => openEdit(category)}>
-                    Edit
+              <div className="row" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+                <Link to={`/articles?category_id=${category.id}`}>
+                  <Button variant="secondary" icon={ArrowRight}>
+                    Browse Articles
                   </Button>
-                  <Button variant="danger" icon={Trash2} onClick={() => setDeleteTarget(category)}>
-                    Delete
-                  </Button>
-                </div>
-              ) : null}
+                </Link>
+                {isAdmin ? (
+                  <>
+                    <Button variant="secondary" icon={Pencil} onClick={() => openEdit(category)}>
+                      Edit
+                    </Button>
+                    <Button variant="danger" icon={Trash2} onClick={() => setDeleteTarget(category)}>
+                      Delete
+                    </Button>
+                  </>
+                ) : null}
+              </div>
             </Card>
           ))}
         </div>

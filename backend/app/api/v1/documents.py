@@ -7,10 +7,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from sqlalchemy.orm import Session
 
 from app.ai.rag_pipeline import ingest_document
-from app.core.dependencies import get_current_user, require_admin
+from app.core.dependencies import get_optional_current_user, require_admin, require_editor_or_admin
 from app.database.connection import get_db, session_scope
 from app.models.document import DocumentVisibility
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories import audit_repository, document_repository
 from app.schemas.document import (
     DocumentListResponse,
@@ -35,8 +35,14 @@ def _run_ingestion_job(document_id: str) -> None:
             ingest_document(db, document)
 
 
-def _require_access(db: Session, document, user: User):
+def _require_access(db: Session, document, user: Optional[User]):
     if not document_repository.can_user_access(db, document, user):
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication required to view restricted documents",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this document")
 
 
@@ -50,8 +56,13 @@ def upload_document(
     tags: Optional[str] = Form(None),
     visibility: DocumentVisibility = Form(DocumentVisibility.PUBLIC),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_editor_or_admin),
 ):
+    if current_user.role == UserRole.EDITOR and visibility != DocumentVisibility.PUBLIC:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Editors can only upload public documents",
+        )
     try:
         stored_path, file_type, file_size = save_uploaded_file(file)
     except InvalidFileError as exc:
@@ -88,7 +99,7 @@ def list_documents(
     from_date: Optional[date] = None,
     to_date: Optional[date] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     items, total = document_repository.list_documents(
         db, user=current_user, category_id=category_id, q=q, from_date=from_date, to_date=to_date, page=page, page_size=page_size
@@ -99,7 +110,11 @@ def list_documents(
 
 
 @router.get("/{document_id}", response_model=DocumentOut)
-def get_document(document_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def get_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
     document = document_repository.get_by_id(db, document_id)
     if not document:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
@@ -109,11 +124,23 @@ def get_document(document_id: str, db: Session = Depends(get_db), current_user: 
 
 @router.put("/{document_id}", response_model=DocumentOut)
 def update_document_endpoint(
-    document_id: str, payload: DocumentUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_admin)
+    document_id: str,
+    payload: DocumentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_editor_or_admin),
 ):
     document = document_repository.get_by_id(db, document_id)
     if not document:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+    if current_user.role == UserRole.EDITOR:
+        if document.visibility != DocumentVisibility.PUBLIC:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Editors can only edit public documents")
+        if payload.visibility is not None or payload.permitted_user_ids is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only Admins can change document visibility or permissions",
+            )
 
     document = document_repository.update(
         db,
@@ -141,6 +168,11 @@ def delete_document_endpoint(
     document = document_repository.get_by_id(db, document_id)
     if not document:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    if document.source == "directory":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Remove the source file from the knowledge directory and refresh the index to remove it.",
+        )
     audit_repository.log(
         db, user_id=current_user.id, action="document.delete", resource_type="document", resource_id=document.id
     )
@@ -149,7 +181,9 @@ def delete_document_endpoint(
 
 @router.post("/{document_id}/summarize", response_model=SummarizeResponse)
 def summarize_document_endpoint(
-    document_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     document = document_repository.get_by_id(db, document_id)
     if not document:
@@ -160,7 +194,9 @@ def summarize_document_endpoint(
 
 @router.get("/{document_id}/recommendations", response_model=list[RecommendationItem])
 def recommendations_endpoint(
-    document_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     document = document_repository.get_by_id(db, document_id)
     if not document:

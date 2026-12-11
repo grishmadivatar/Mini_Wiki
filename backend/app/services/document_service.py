@@ -87,6 +87,8 @@ def grant_permissions(db: Session, document: Document, user_ids: list[str]) -> N
 
 def delete_document(db: Session, document: Document) -> None:
     file_path = Path(document.file_path)
+    is_directory_doc = getattr(document, "source", "upload") == "directory"
     document_repository.delete(db, document)
-    if file_path.exists():
+    # Never delete or modify original files in the central knowledge directory.
+    if not is_directory_doc and file_path.exists():
         file_path.unlink(missing_ok=True)

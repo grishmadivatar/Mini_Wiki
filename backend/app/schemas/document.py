@@ -34,6 +34,8 @@ class DocumentOut(BaseModel):
     file_name: str
     file_type: str
     file_size: int
+    content_text: Optional[str] = None
+    source: str = "upload"
     status: DocumentStatus
     processing_error: Optional[str] = None
     visibility: DocumentVisibility

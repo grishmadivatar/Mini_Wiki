@@ -12,11 +12,26 @@ class EmailAlreadyRegisteredError(Exception):
     pass
 
 
-def register_user(db: Session, *, email: str, full_name: str, password: str, role: UserRole = UserRole.VIEWER) -> User:
+def register_user(
+    db: Session,
+    *,
+    email: str,
+    full_name: str,
+    password: str,
+    role: UserRole = UserRole.VIEWER,
+    requested_role: Optional[UserRole] = None,
+    approval_status: str = "approved",
+) -> User:
     if user_repository.get_by_email(db, email):
         raise EmailAlreadyRegisteredError(f"An account with email '{email}' already exists")
     return user_repository.create(
-        db, email=email, full_name=full_name, hashed_password=hash_password(password), role=role
+        db,
+        email=email,
+        full_name=full_name,
+        hashed_password=hash_password(password),
+        role=role,
+        requested_role=requested_role,
+        approval_status=approval_status,
     )
 
 

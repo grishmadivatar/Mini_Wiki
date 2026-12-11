@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user, require_admin, require_editor_or_admin
+from app.core.dependencies import get_optional_current_user, require_admin, require_editor_or_admin
 from app.database.connection import get_db
 from app.models.article import ArticleStatus
 from app.models.user import User, UserRole
@@ -36,6 +36,10 @@ def _parse_status(raw: Optional[str]) -> Optional[ArticleStatus]:
         ) from exc
 
 
+def _can_manage_articles(user: Optional[User]) -> bool:
+    return user is not None and user.role in (UserRole.EDITOR, UserRole.ADMIN)
+
+
 @router.get("/search", response_model=ArticleSearchResponse)
 def search_articles_endpoint(
     q: str = Query(default="", description="Keyword across title, content, tags, or category"),
@@ -44,9 +48,11 @@ def search_articles_endpoint(
     tag: Optional[str] = Query(default=None, description="Tag keyword or comma-separated tags"),
     status_param: Optional[str] = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     parsed_status = _parse_status(status_param)
+    if not _can_manage_articles(current_user):
+        parsed_status = ArticleStatus.PUBLISHED
     items = article_repository.search_articles(
         db,
         q=q or None,
@@ -69,10 +75,12 @@ def list_articles_endpoint(
     q: Optional[str] = Query(default=None),
     include_deleted: bool = Query(default=False),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     parsed_status = _parse_status(status_param)
-    allow_deleted = include_deleted and current_user.role == UserRole.ADMIN
+    if not _can_manage_articles(current_user):
+        parsed_status = ArticleStatus.PUBLISHED
+    allow_deleted = include_deleted and current_user is not None and current_user.role == UserRole.ADMIN
     items, total = article_repository.list_articles(
         db,
         category=category or category_id,
@@ -116,11 +124,11 @@ def get_article_endpoint(
     article_id: str,
     include_deleted: bool = Query(default=False),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    allow_deleted = include_deleted and current_user.role == UserRole.ADMIN
+    allow_deleted = include_deleted and current_user is not None and current_user.role == UserRole.ADMIN
     article = article_repository.get_by_id(db, article_id, include_deleted=allow_deleted)
-    if not article:
+    if not article or (not _can_manage_articles(current_user) and article.status != ArticleStatus.PUBLISHED):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article not found")
     return article_service.to_article_out(article)
 
@@ -183,13 +191,15 @@ def restore_article_endpoint(
 def list_article_versions_endpoint(
     article_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    allow_deleted = current_user.role == UserRole.ADMIN
+    allow_deleted = current_user is not None and current_user.role == UserRole.ADMIN
     article = article_repository.get_by_id(db, article_id, include_deleted=allow_deleted)
-    if not article:
+    if not article or (not _can_manage_articles(current_user) and article.status != ArticleStatus.PUBLISHED):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article not found")
     versions = article_repository.list_versions(db, article_id)
+    if not _can_manage_articles(current_user):
+        versions = [version for version in versions if version.status_snapshot == ArticleStatus.PUBLISHED]
     return [ArticleVersionOut.model_validate(v) for v in versions]
 
 
@@ -199,14 +209,19 @@ def compare_article_versions_endpoint(
     from_version: str = Query(..., alias="from"),
     to_version: str = Query(..., alias="to"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    allow_deleted = current_user.role == UserRole.ADMIN
+    allow_deleted = current_user is not None and current_user.role == UserRole.ADMIN
     article = article_repository.get_by_id(db, article_id, include_deleted=allow_deleted)
-    if not article:
+    if not article or (not _can_manage_articles(current_user) and article.status != ArticleStatus.PUBLISHED):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article not found")
     comparison = article_service.compare_versions(db, article_id=article_id, from_ref=from_version, to_ref=to_version)
     if not comparison:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Requested article version not found")
+    if not _can_manage_articles(current_user) and (
+        comparison.from_version.status_snapshot != ArticleStatus.PUBLISHED
+        or comparison.to_version.status_snapshot != ArticleStatus.PUBLISHED
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Requested article version not found")
     return comparison
 
@@ -216,13 +231,15 @@ def get_article_version_endpoint(
     article_id: str,
     version_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    allow_deleted = current_user.role == UserRole.ADMIN
+    allow_deleted = current_user is not None and current_user.role == UserRole.ADMIN
     article = article_repository.get_by_id(db, article_id, include_deleted=allow_deleted)
-    if not article:
+    if not article or (not _can_manage_articles(current_user) and article.status != ArticleStatus.PUBLISHED):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article not found")
     version = article_repository.get_version(db, article_id, version_id)
     if not version:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article version not found")
+    if not _can_manage_articles(current_user) and version.status_snapshot != ArticleStatus.PUBLISHED:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article version not found")
     return ArticleVersionOut.model_validate(version)

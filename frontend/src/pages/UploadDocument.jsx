@@ -10,6 +10,8 @@ import { useToast } from '../components/common/ToastProvider.jsx';
 import documentService from '../services/documentService';
 import categoryService from '../services/categoryService';
 import { getErrorMessage } from '../utils/helpers';
+import { useAuth } from '../hooks/useAuth.js';
+import { ROLES } from '../utils/constants';
 
 const STATUS_TONE = {
   processed: 'success',
@@ -20,6 +22,7 @@ const STATUS_TONE = {
 
 export function UploadDocument() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const toast = useToast();
   const [categories, setCategories] = useState([]);
   const [submitting, setSubmitting] = useState(false);
@@ -71,7 +74,12 @@ export function UploadDocument() {
 
       <div className="grid grid-cols-2">
         <Card>
-          <UploadForm categories={categories} onSubmit={handleSubmit} submitting={submitting} />
+          <UploadForm
+            categories={categories}
+            onSubmit={handleSubmit}
+            submitting={submitting}
+            canSetRestricted={user?.role === ROLES.ADMIN}
+          />
         </Card>
 
         <Card>

@@ -37,9 +37,23 @@ export function Register() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await register(email.trim(), fullName.trim(), password, role);
-      toast.success('Account created! Welcome to Mini Wiki.');
-      navigate('/dashboard', { replace: true });
+      const data = await register(email.trim(), fullName.trim(), password, role);
+      const createdUser = data?.user;
+      const actualRole = (createdUser?.role || '').toLowerCase();
+
+      if (createdUser?.approval_status === 'pending') {
+        toast.info('Account created as Viewer. Admin access is pending Admin approval.');
+        navigate('/dashboard', { replace: true });
+      } else if (actualRole === ROLES.ADMIN) {
+        toast.success('Admin account created! Welcome to Mini Wiki.');
+        navigate('/admin', { replace: true });
+      } else if (actualRole === ROLES.EDITOR) {
+        toast.success('Editor account created! Welcome to Mini Wiki.');
+        navigate('/editor', { replace: true });
+      } else {
+        toast.success('Account created! Welcome to Mini Wiki.');
+        navigate('/dashboard', { replace: true });
+      }
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not create your account.'));
     } finally {
@@ -69,11 +83,20 @@ export function Register() {
               autoComplete="username"
             />
           </FormField>
-          <FormField label="Role" htmlFor="register-role">
+          <FormField
+            label="Role"
+            required
+            htmlFor="register-role"
+            hint={
+              role === ROLES.ADMIN
+                ? 'Admin accounts require approval from an authorized Admin before Admin privileges are granted.'
+                : 'Select the role for your account.'
+            }
+          >
             <Select id="register-role" value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value={ROLES.VIEWER}>VIEWER (Read-only)</option>
-              <option value={ROLES.EDITOR}>EDITOR (Create &amp; Edit Articles)</option>
-              <option value={ROLES.ADMIN}>ADMIN (Full Governance)</option>
+              <option value={ROLES.VIEWER}>Viewer</option>
+              <option value={ROLES.EDITOR}>Editor</option>
+              <option value={ROLES.ADMIN}>Admin (Requires Admin Approval)</option>
             </Select>
           </FormField>
           <FormField label="Password" required error={errors.password} htmlFor="register-password">

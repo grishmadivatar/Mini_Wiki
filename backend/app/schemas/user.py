@@ -62,6 +62,8 @@ class UserOut(UserBase):
 
     id: str
     role: UserRole
+    requested_role: Optional[UserRole] = None
+    approval_status: str = "approved"
     is_active: bool
     created_at: datetime
 

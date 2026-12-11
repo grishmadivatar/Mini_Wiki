@@ -1,8 +1,11 @@
 """Centralized application configuration loaded from environment variables / .env file."""
 from functools import lru_cache
+from pathlib import Path
 from typing import List, Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -30,10 +33,12 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    # File uploads
+    # File uploads & Central Knowledge Directory
     UPLOAD_DIR: str = "uploads"
+    KNOWLEDGE_BASE_DIR: str = "../knowledge_base"
+    AUTO_INDEX_KNOWLEDGE_BASE: bool = True
     MAX_UPLOAD_SIZE_MB: int = 25
-    ALLOWED_EXTENSIONS: List[str] = [".pdf", ".docx", ".txt", ".md"]
+    ALLOWED_EXTENSIONS: List[str] = [".pdf", ".docx", ".txt", ".md", ".html", ".htm"]
 
     # LLM provider
     LLM_PROVIDER: Literal["none", "openai", "ollama"] = "none"
@@ -54,6 +59,13 @@ class Settings(BaseSettings):
     CHUNK_SIZE: int = 1000
     CHUNK_OVERLAP: int = 150
     RETRIEVAL_TOP_K: int = 5
+
+    @property
+    def knowledge_base_path(self) -> Path:
+        raw = Path(self.KNOWLEDGE_BASE_DIR)
+        if raw.is_absolute():
+            return raw
+        return (BACKEND_ROOT / raw).resolve()
 
     @property
     def cors_origins_list(self) -> List[str]:

@@ -1,6 +1,6 @@
-"""LangGraph-based multi-step RAG workflow: retrieval -> conditional answer generation /
-insufficient-context handling -> source validation. This is intentionally the one place
-LangGraph is used, since it is the one part of the pipeline with real branching logic."""
+"""LangGraph-based multi-step RAG / local QA workflow:
+retrieval -> conditional answer generation (LLM or local extractive QA) -> source validation.
+"""
 from typing import Optional, TypedDict
 
 from langgraph.graph import END, StateGraph
@@ -8,17 +8,45 @@ from sqlalchemy.orm import Session
 
 from app.ai import llm_provider, retriever
 from app.ai.retriever import RetrievedSource
+from app.core.config import settings
 from app.models.user import User
+
+NO_INFO_ANSWER = "I could not find relevant information in the available knowledge documents. Please try another question."
 
 
 class RagState(TypedDict):
     db: Session
-    user: User
+    user: Optional[User]
     question: str
     sources: list[RetrievedSource]
     has_sufficient_context: bool
     answer: str
     is_fallback: bool
+
+
+def _build_local_extractive_answer(question: str, sources: list[RetrievedSource]) -> str:
+    from app.services import search_service
+
+    parsed = search_service._parse_query(question)
+    sections: list[str] = []
+
+    for idx, src in enumerate(sources[:3], start=1):
+        sentences = search_service._extract_relevant_sentences(src.excerpt, parsed, max_sentences=3)
+        body = " ".join(sentences).strip() if sentences else src.excerpt.strip()
+        if not body:
+            continue
+        meta_parts: list[str] = []
+        if src.category:
+            meta_parts.append(src.category)
+        if src.page_number is not None:
+            meta_parts.append(f"Page {src.page_number}")
+        meta = f" ({', '.join(meta_parts)})" if meta_parts else ""
+        sections.append(f"{idx}. {src.document_title}{meta}\n{body}")
+
+    if not sections:
+        return NO_INFO_ANSWER
+
+    return "Based on the knowledge base documents:\n\n" + "\n\n".join(sections)
 
 
 def _retrieve_node(state: RagState) -> RagState:
@@ -29,17 +57,24 @@ def _retrieve_node(state: RagState) -> RagState:
 
 
 def _generate_node(state: RagState) -> RagState:
+    if not settings.llm_configured:
+        state["answer"] = _build_local_extractive_answer(state["question"], state["sources"])
+        state["is_fallback"] = True
+        return state
+
     excerpts = [s.excerpt for s in state["sources"]]
     result = llm_provider.generate_rag_answer(state["question"], excerpts)
-    state["answer"] = result.answer
+    state["answer"] = (
+        _build_local_extractive_answer(state["question"], state["sources"])
+        if result.is_fallback
+        else result.answer
+    )
     state["is_fallback"] = result.is_fallback
     return state
 
 
 def _insufficient_context_node(state: RagState) -> RagState:
-    state["answer"] = (
-        "The knowledge base does not contain enough information to answer this question confidently."
-    )
+    state["answer"] = NO_INFO_ANSWER
     state["is_fallback"] = True
     state["sources"] = []
     return state
@@ -82,7 +117,7 @@ def _get_workflow():
     return _compiled_workflow
 
 
-def run_rag_workflow(db: Session, user: User, question: str) -> RagState:
+def run_rag_workflow(db: Session, user: Optional[User], question: str) -> RagState:
     workflow = _get_workflow()
     initial_state: RagState = {
         "db": db,

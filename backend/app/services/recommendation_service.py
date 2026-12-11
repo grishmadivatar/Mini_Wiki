@@ -1,4 +1,6 @@
 """Smart document recommendations: shared category, shared tags, and semantic similarity."""
+from typing import Optional
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
@@ -11,7 +13,7 @@ from app.schemas.document import RecommendationItem
 
 
 def recommend_related_documents(
-    db: Session, *, document: Document, user: User, limit: int = 5
+    db: Session, *, document: Document, user: Optional[User], limit: int = 5
 ) -> list[RecommendationItem]:
     candidates_query = visibility_filter(
         select(Document).options(joinedload(Document.category), joinedload(Document.tags)), user

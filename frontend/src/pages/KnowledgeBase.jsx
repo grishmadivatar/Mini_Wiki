@@ -16,7 +16,7 @@ const PAGE_SIZE = 10;
 
 export function KnowledgeBase() {
   const { user } = useAuth();
-  const isAdmin = user?.role === ROLES.ADMIN;
+  const canUpload = user?.role === ROLES.ADMIN || user?.role === ROLES.EDITOR;
   const [filters, setFilters] = useState({ q: '', category_id: '', from_date: '', to_date: '' });
   const [page, setPage] = useState(1);
   const [categories, setCategories] = useState([]);
@@ -72,7 +72,7 @@ export function KnowledgeBase() {
           </h1>
           <p className="page-subtitle">Browse and search all documents you have access to.</p>
         </div>
-        {isAdmin ? (
+        {canUpload ? (
           <Link to="/upload">
             <Button icon={UploadCloud}>Upload Document</Button>
           </Link>

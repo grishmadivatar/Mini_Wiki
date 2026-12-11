@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, Trash2, UserPlus } from 'lucide-react';
+import { Users, Trash2, UserPlus, Check, X } from 'lucide-react';
 import Card from '../components/common/Card.jsx';
 import Badge from '../components/common/Badge.jsx';
 import Button from '../components/common/Button.jsx';
@@ -112,6 +112,32 @@ export function AdminUsers() {
     }
   }
 
+  async function handleApproveRole(user) {
+    setUpdatingId(user.id);
+    try {
+      const updated = await adminService.approveUserRole(user.id);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      toast.success(`Approved ${updated.full_name} as ${updated.role.toUpperCase()}.`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not approve role request.'));
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  async function handleRejectRole(user) {
+    setUpdatingId(user.id);
+    try {
+      const updated = await adminService.rejectUserRole(user.id);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      toast.info(`Rejected pending role request for ${updated.full_name}.`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not reject role request.'));
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   async function handleDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -155,6 +181,7 @@ export function AdminUsers() {
                 <th>Name</th>
                 <th>Email</th>
                 <th>Role</th>
+                <th>Approval</th>
                 <th>Status</th>
                 <th>Joined</th>
                 <th>Actions</th>
@@ -176,6 +203,33 @@ export function AdminUsers() {
                       <option value={ROLES.EDITOR}>EDITOR</option>
                       <option value={ROLES.ADMIN}>ADMIN</option>
                     </Select>
+                  </td>
+                  <td>
+                    {u.approval_status === 'pending' && u.requested_role ? (
+                      <div className="row" style={{ gap: 6 }}>
+                        <Badge tone="warning">Pending {u.requested_role.toUpperCase()}</Badge>
+                        <Button
+                          variant="secondary"
+                          icon={Check}
+                          disabled={updatingId === u.id}
+                          onClick={() => handleApproveRole(u)}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          variant="danger"
+                          icon={X}
+                          disabled={updatingId === u.id}
+                          onClick={() => handleRejectRole(u)}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    ) : (
+                      <Badge tone={u.approval_status === 'rejected' ? 'danger' : 'default'}>
+                        {u.approval_status || 'approved'}
+                      </Badge>
+                    )}
                   </td>
                   <td>
                     <button

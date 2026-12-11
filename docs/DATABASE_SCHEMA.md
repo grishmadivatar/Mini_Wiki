@@ -12,7 +12,7 @@ Authentication + role.
 | email            | unique, indexed                            |
 | full_name        |                                             |
 | hashed_password  | bcrypt hash, never returned by the API     |
-| role             | `admin` \| `employee`                      |
+| role             | `admin` \| `editor` \| `viewer`             |
 | is_active        | disabled accounts cannot authenticate      |
 
 ## `categories`
@@ -23,6 +23,7 @@ Authentication + role.
 |-------------------|-------|
 | title, description | |
 | file_name, file_path, file_type, file_size | `file_path` is server-side only, never exposed for direct download |
+| source, file_mtime, content_hash | source/index metadata used for incremental knowledge-directory synchronization |
 | content_text       | extracted full text (capped), used for keyword search + summarization |
 | status             | `uploaded` → `processing` → `processed` \| `failed` |
 | processing_error   | populated when `status = failed` |

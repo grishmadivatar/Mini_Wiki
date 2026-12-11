@@ -1,36 +1,46 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageSquareText, Loader2 } from 'lucide-react';
+import { MessageSquareText, Loader2, RotateCcw } from 'lucide-react';
 import ChatSidebar from '../components/chatbot/ChatSidebar.jsx';
 import ChatMessageBubble from '../components/chatbot/ChatMessageBubble.jsx';
 import ChatInput from '../components/chatbot/ChatInput.jsx';
+import Button from '../components/common/Button.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import { ConfirmDialog } from '../components/common/Modal.jsx';
+import { useAuth } from '../hooks/useAuth.js';
 import { useToast } from '../components/common/ToastProvider.jsx';
 import chatService from '../services/chatService';
 import { getErrorMessage } from '../utils/helpers';
 import './AIChat.css';
 
 const SUGGESTED_QUESTIONS = [
-  'What is our company policy on remote work?',
-  'How do I submit an expense report?',
-  'Summarize the onboarding process for new hires.',
-  'Where can I find the latest security guidelines?',
+  'What is the leave and remote work policy?',
+  'How are disaster recovery drills conducted?',
+  'What are the onboarding milestones for new hires?',
+  'What is the rollback procedure for deployments?',
 ];
 
 export function AIChat() {
+  const { user } = useAuth();
   const toast = useToast();
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [loadingConversations, setLoadingConversations] = useState(true);
+  const [loadingConversations, setLoadingConversations] = useState(Boolean(user));
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [asking, setAsking] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const scrollRef = useRef(null);
 
   useEffect(() => {
-    loadConversations();
-  }, []);
+    if (user) {
+      loadConversations();
+    } else {
+      setConversations([]);
+      setActiveId(null);
+      setLoadingConversations(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -81,11 +91,16 @@ export function AIChat() {
   }
 
   async function sendQuestion(question) {
-    const userMessage = { id: `local-${Date.now()}`, role: 'user', content: question };
+    const trimmed = (question || '').trim();
+    if (!trimmed) {
+      toast.error('Please enter a question.');
+      return;
+    }
+    const userMessage = { id: `local-${Date.now()}`, role: 'user', content: trimmed };
     setMessages((prev) => [...prev, userMessage]);
     setAsking(true);
     try {
-      const res = await chatService.ask(question, activeId || undefined);
+      const res = await chatService.ask(trimmed, user && activeId ? activeId : undefined);
       const assistantMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
@@ -95,7 +110,7 @@ export function AIChat() {
         has_sufficient_context: res.has_sufficient_context,
       };
       setMessages((prev) => [...prev, assistantMessage]);
-      if (!activeId) {
+      if (user && !activeId && res.conversation_id && res.conversation_id !== 'public') {
         setActiveId(res.conversation_id);
         loadConversations();
       }
@@ -109,19 +124,30 @@ export function AIChat() {
 
   return (
     <div className="ai-chat">
-      <ChatSidebar
-        conversations={conversations}
-        activeId={activeId}
-        onSelect={handleSelect}
-        onNew={handleNew}
-        onDelete={setDeleteTarget}
-      />
+      {user ? (
+        <ChatSidebar
+          conversations={conversations}
+          activeId={activeId}
+          onSelect={handleSelect}
+          onNew={handleNew}
+          onDelete={setDeleteTarget}
+        />
+      ) : null}
       <div className="ai-chat__main">
-        <div className="ai-chat__header">
-          <h1>
-            <MessageSquareText size={20} /> AI Assistant
-          </h1>
-          <p className="text-muted">Ask questions about your organization's documents.</p>
+        <div className="ai-chat__header row-between">
+          <div>
+            <h1>
+              <MessageSquareText size={20} /> AI Assistant
+            </h1>
+            <p className="text-muted">
+              Ask questions answered directly from the indexed knowledge directory with source citations.
+            </p>
+          </div>
+          {!user && messages.length > 0 ? (
+            <Button variant="secondary" icon={RotateCcw} onClick={handleNew}>
+              Clear Chat
+            </Button>
+          ) : null}
         </div>
         <div className="ai-chat__messages" ref={scrollRef}>
           {loadingConversations || loadingMessages ? (
@@ -132,8 +158,8 @@ export function AIChat() {
             <div className="ai-chat__empty">
               <EmptyState
                 icon={MessageSquareText}
-                title="Start a conversation"
-                message="Ask anything about your knowledge base. Try one of these:"
+                title="Ask the Knowledge Base"
+                message="Questions are answered using matching passages from your organization's documents. Try one of these:"
               />
               <div className="ai-chat__suggestions">
                 {SUGGESTED_QUESTIONS.map((q) => (
@@ -148,7 +174,7 @@ export function AIChat() {
           )}
           {asking ? (
             <div className="row text-muted">
-              <Loader2 size={16} className="btn__spin" /> Thinking…
+              <Loader2 size={16} className="btn__spin" /> Searching knowledge documents…
             </div>
           ) : null}
         </div>

@@ -16,11 +16,13 @@ export function ProtectedRoute({ children, adminOnly = false, allowedRoles = nul
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (adminOnly && user.role !== ROLES.ADMIN) {
-    return <Navigate to="/dashboard" replace />;
-  }
+  const unauthorizedAdmin = adminOnly && user.role !== ROLES.ADMIN;
+  const unauthorizedRole = allowedRoles && !allowedRoles.includes(user.role);
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  if (unauthorizedAdmin || unauthorizedRole) {
+    if (user.role === ROLES.VIEWER) {
+      return <Navigate to="/login" state={{ from: location }} replace />;
+    }
     return <Navigate to="/dashboard" replace />;
   }
 

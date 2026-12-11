@@ -10,7 +10,7 @@ const VISIBILITY_OPTIONS = [
   { value: 'restricted', label: 'Restricted — specific users' },
 ];
 
-export function UploadForm({ categories, onSubmit, submitting }) {
+export function UploadForm({ categories, onSubmit, submitting, canSetRestricted = false }) {
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState('');
@@ -80,7 +80,7 @@ export function UploadForm({ categories, onSubmit, submitting }) {
           <>
             <UploadCloud size={28} />
             <p>Drag & drop a file here, or click to browse</p>
-            <span className="text-muted">PDF, DOCX, TXT, MD supported</span>
+            <span className="text-muted">PDF, DOCX, TXT, MD, HTML supported</span>
           </>
         )}
         <input
@@ -119,7 +119,7 @@ export function UploadForm({ categories, onSubmit, submitting }) {
 
         <FormField label="Visibility" htmlFor="upload-visibility">
           <Select id="upload-visibility" value={visibility} onChange={(e) => setVisibility(e.target.value)}>
-            {VISIBILITY_OPTIONS.map((opt) => (
+            {VISIBILITY_OPTIONS.filter((opt) => canSetRestricted || opt.value === 'public').map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>

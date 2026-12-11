@@ -1,6 +1,7 @@
 """rag_pipeline.py: top-level orchestration for (a) ingesting a document (load -> split ->
 embed -> store) and (b) answering a question end-to-end via the LangGraph workflow."""
 from dataclasses import dataclass
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -56,7 +57,7 @@ class RagAnswer:
     sources: list
 
 
-def answer_question(db: Session, user: User, question: str) -> RagAnswer:
+def answer_question(db: Session, user: Optional[User], question: str) -> RagAnswer:
     result = run_rag_workflow(db, user, question)
     return RagAnswer(
         answer=result["answer"],

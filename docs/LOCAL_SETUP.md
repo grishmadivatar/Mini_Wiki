@@ -36,7 +36,7 @@ copy .env.example .env   # (or: cp .env.example .env) then edit as needed
 
 alembic upgrade head
 
-# Create the first admin user (public registration always creates "employee" accounts):
+# Create the first admin user (public registration always creates Viewer accounts):
 python -m app.utils.seed_admin --email admin@example.com --full-name "Admin User" --password ChangeMe123
 
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
@@ -71,22 +71,18 @@ Run frontend tests: `npx vitest run`.
 - `LLM_PROVIDER` — `none` (default, retrieval-only fallback), `openai` (any
   OpenAI-compatible Chat Completions API — set `LLM_API_BASE`, `LLM_API_KEY`,
   `LLM_MODEL`), or `ollama` (local model — set `OLLAMA_BASE_URL`, `OLLAMA_MODEL`).
-- `EMBEDDING_PROVIDER` — `local` (sentence-transformers, no key needed) or `openai`.
+- `KNOWLEDGE_BASE_DIR` — directory scanned recursively for PDF, DOCX, TXT, Markdown,
+  and HTML files; defaults to `../knowledge_base` relative to the backend.
+- `AUTO_INDEX_KNOWLEDGE_BASE` — incrementally sync the directory at backend startup.
+- `EMBEDDING_PROVIDER` — `local` (uses a cached sentence-transformers model only, with
+  `local_files_only`; otherwise uses deterministic hashed embeddings) or `openai`.
 - `PGVECTOR_ENABLED` — `true` once the `vector` extension is installed on your database.
 - `SECRET_KEY` — change this for anything beyond local development.
 
 `frontend/.env`:
 - `VITE_API_BASE_URL` — defaults to `http://localhost:8000/api/v1`.
 
-## 5. Using Ollama locally (optional)
-
-```bash
-ollama pull llama3.1
-ollama serve
-```
-Then set `LLM_PROVIDER=ollama` in `backend/.env` and restart the backend.
-
-## Troubleshooting notes from this project's own verification
+## 5. Offline behavior and troubleshooting
 
 - **No LLM key / no Ollama:** the app is designed to run fully with
   `LLM_PROVIDER=none`. Chat answers, summaries, and the dashboard all work — chat/

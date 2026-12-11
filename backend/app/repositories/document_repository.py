@@ -11,8 +11,10 @@ from app.models.document_tag import DocumentTag
 from app.models.user import User, UserRole
 
 
-def visibility_filter(query, user: User):
-    """Restrict a Document query to rows the given user is authorized to see."""
+def visibility_filter(query, user: Optional[User]):
+    """Restrict a Document query to rows the given user (or public Viewer when None) is authorized to see."""
+    if user is None:
+        return query.where(Document.visibility == DocumentVisibility.PUBLIC)
     if user.role == UserRole.ADMIN:
         return query
     allowed_doc_ids = select(DocumentPermission.document_id).where(
@@ -26,8 +28,12 @@ def visibility_filter(query, user: User):
     )
 
 
-def can_user_access(db: Session, document: Document, user: User) -> bool:
-    if user.role == UserRole.ADMIN or document.visibility == DocumentVisibility.PUBLIC:
+def can_user_access(db: Session, document: Document, user: Optional[User]) -> bool:
+    if document.visibility == DocumentVisibility.PUBLIC:
+        return True
+    if user is None:
+        return False
+    if user.role == UserRole.ADMIN:
         return True
     return db.scalar(
         select(DocumentPermission).where(
@@ -49,7 +55,7 @@ def get_by_id(db: Session, document_id: str) -> Optional[Document]:
 def list_documents(
     db: Session,
     *,
-    user: User,
+    user: Optional[User],
     category_id: Optional[str] = None,
     q: Optional[str] = None,
     from_date: Optional[date] = None,
@@ -111,7 +117,7 @@ def delete(db: Session, document: Document) -> None:
     db.commit()
 
 
-def recently_uploaded(db: Session, user: User, limit: int = 5) -> list[Document]:
+def recently_uploaded(db: Session, user: Optional[User], limit: int = 5) -> list[Document]:
     query = select(Document).options(joinedload(Document.category))
     query = visibility_filter(query, user).order_by(Document.created_at.desc()).limit(limit)
     return list(db.scalars(query).unique().all())

@@ -9,6 +9,7 @@ Supports two configurable providers:
 """
 import hashlib
 import math
+import re
 from functools import lru_cache
 from typing import List, Protocol
 
@@ -26,7 +27,7 @@ class SentenceTransformerEmbeddings:
     def __init__(self, model_name: str):
         from sentence_transformers import SentenceTransformer  # lazy import
 
-        self._model = SentenceTransformer(model_name)
+        self._model = SentenceTransformer(model_name, local_files_only=True)
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         return self._model.encode(list(texts), convert_to_numpy=True, normalize_embeddings=True).tolist()
@@ -44,7 +45,7 @@ class HashedBagOfWordsEmbeddings:
 
     def _embed_one(self, text: str) -> List[float]:
         vector = [0.0] * self.dimensions
-        tokens = text.lower().split()
+        tokens = re.findall(r"[A-Za-z0-9_]+", text.lower())
         for token in tokens:
             digest = hashlib.sha256(token.encode("utf-8")).digest()
             index = int.from_bytes(digest[:4], "big") % self.dimensions
@@ -94,5 +95,5 @@ def get_embedding_function() -> EmbeddingFunction:
     try:
         return SentenceTransformerEmbeddings(settings.EMBEDDING_MODEL)
     except Exception:
-        # sentence-transformers/torch not installed or failed to load the model: degrade gracefully.
+        # Use the deterministic fallback if optional dependencies or a cached model are unavailable.
         return HashedBagOfWordsEmbeddings(settings.EMBEDDING_DIMENSIONS)

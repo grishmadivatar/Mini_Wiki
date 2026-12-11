@@ -2,7 +2,6 @@ import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/layout/AppLayout.jsx';
 import ProtectedRoute from './routes/ProtectedRoute.jsx';
-import { useAuth } from './hooks/useAuth.js';
 import { ROLES } from './utils/constants';
 
 import Login from './pages/Login.jsx';
@@ -21,29 +20,35 @@ import Categories from './pages/Categories.jsx';
 import Profile from './pages/Profile.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
 import AdminUsers from './pages/AdminUsers.jsx';
+import EditorDashboard from './pages/EditorDashboard.jsx';
 import NotFound from './pages/NotFound.jsx';
-
-function RootRedirect() {
-  const { user, token } = useAuth();
-  return <Navigate to={user && token ? '/dashboard' : '/login'} replace />;
-}
 
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<RootRedirect />} />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      <Route
-        element={
-          <ProtectedRoute>
-            <AppLayout />
-          </ProtectedRoute>
-        }
-      >
+      <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/knowledge-base" element={<KnowledgeBase />} />
+        <Route path="/knowledge-base/:id" element={<DocumentDetails />} />
         <Route path="/articles" element={<Articles />} />
+        <Route path="/articles/:id" element={<ArticleDetails />} />
+        <Route path="/articles/:id/compare" element={<ArticleVersionCompare />} />
+        <Route path="/categories" element={<Categories />} />
+        <Route path="/chat" element={<AIChat />} />
+
+        <Route
+          path="/editor"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.EDITOR, ROLES.ADMIN]}>
+              <EditorDashboard />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/articles/new"
           element={
@@ -52,7 +57,6 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/articles/:id" element={<ArticleDetails />} />
         <Route
           path="/articles/:id/edit"
           element={
@@ -61,21 +65,22 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/articles/:id/compare" element={<ArticleVersionCompare />} />
-        <Route path="/knowledge-base" element={<KnowledgeBase />} />
-        <Route path="/knowledge-base/:id" element={<DocumentDetails />} />
         <Route
           path="/upload"
           element={
-            <ProtectedRoute adminOnly>
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.EDITOR]}>
               <UploadDocument />
             </ProtectedRoute>
           }
         />
-        <Route path="/chat" element={<AIChat />} />
-        <Route path="/search" element={<Search />} />
-        <Route path="/categories" element={<Categories />} />
-        <Route path="/profile" element={<Profile />} />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/admin"
           element={

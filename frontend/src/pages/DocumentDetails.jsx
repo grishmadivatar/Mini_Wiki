@@ -30,6 +30,8 @@ export function DocumentDetails() {
   const { user } = useAuth();
   const toast = useToast();
   const isAdmin = user?.role === ROLES.ADMIN;
+  const canEdit = isAdmin || user?.role === ROLES.EDITOR;
+  const isDirectoryDocument = doc?.source === 'directory';
 
   const [doc, setDoc] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -135,14 +137,18 @@ export function DocumentDetails() {
           <h1>{doc.title}</h1>
           <p className="page-subtitle">{doc.description}</p>
         </div>
-        {isAdmin ? (
+        {(canEdit || isAdmin) ? (
           <div className="row">
-            <Button variant="secondary" icon={Pencil} onClick={() => setEditOpen(true)}>
-              Edit
-            </Button>
-            <Button variant="danger" icon={Trash2} onClick={() => setDeleteOpen(true)}>
-              Delete
-            </Button>
+            {canEdit ? (
+              <Button variant="secondary" icon={Pencil} onClick={() => setEditOpen(true)}>
+                Edit
+              </Button>
+            ) : null}
+            {isAdmin && !isDirectoryDocument ? (
+              <Button variant="danger" icon={Trash2} onClick={() => setDeleteOpen(true)}>
+                Delete
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -174,8 +180,12 @@ export function DocumentDetails() {
                 </span>
               </div>
               <div className="row-between">
+                <span className="text-muted">Source</span>
+                <span>{doc.source === 'directory' ? 'Knowledge Directory' : 'Uploaded'}</span>
+              </div>
+              <div className="row-between">
                 <span className="text-muted">Uploaded by</span>
-                <span>{doc.uploader?.full_name || '—'}</span>
+                <span>{doc.uploader?.full_name || 'System Indexer'}</span>
               </div>
               <div className="row-between">
                 <span className="text-muted">Uploaded on</span>
@@ -184,13 +194,42 @@ export function DocumentDetails() {
               {doc.status === 'failed' && doc.processing_error ? (
                 <div className="field-error">{doc.processing_error}</div>
               ) : null}
+              {isDirectoryDocument ? (
+                <p className="text-muted">
+                  This file is managed from the knowledge directory. Remove its source file and refresh the index to
+                  remove it from the portal.
+                </p>
+              ) : null}
             </div>
             <TagList tags={doc.tags} />
           </Card>
 
           <Card>
+            <h2>Document Content</h2>
+            {doc.content_text ? (
+              <div
+                style={{
+                  whiteSpace: 'pre-wrap',
+                  maxHeight: 420,
+                  overflow: 'auto',
+                  padding: 12,
+                  background: '#fafbfc',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '0.92rem',
+                  lineHeight: 1.6,
+                }}
+              >
+                {doc.content_text}
+              </div>
+            ) : (
+              <p className="text-muted">No extracted text available yet.</p>
+            )}
+          </Card>
+
+          <Card>
             <div className="row-between">
-              <h2>AI Summary</h2>
+              <h2>Summary</h2>
               <Button icon={Sparkles} onClick={handleSummarize} loading={summarizing}>
                 Summarize
               </Button>
@@ -233,7 +272,7 @@ export function DocumentDetails() {
         onCancel={() => setDeleteOpen(false)}
       />
 
-      {isAdmin ? (
+      {canEdit ? (
         <EditDocumentModal
           open={editOpen}
           document={doc}

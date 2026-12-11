@@ -20,10 +20,14 @@ def test_load_txt_document(tmp_path):
 
 def test_load_markdown_document(tmp_path):
     file_path = tmp_path / "sample.md"
-    file_path.write_text("# Title\n\nSome **markdown** content.", encoding="utf-8")
+    file_path.write_text("# Title\n\nSome **markdown** content and [a link](https://example.com).", encoding="utf-8")
 
     sections = document_loader.load_document(str(file_path), "md")
-    assert "markdown" in document_loader.extract_full_text(sections)
+    text = document_loader.extract_full_text(sections)
+    assert "markdown" in text
+    assert "Title" in text
+    assert "**" not in text
+    assert "https://example.com" not in text
 
 
 def test_load_document_rejects_unsupported_extension(tmp_path):

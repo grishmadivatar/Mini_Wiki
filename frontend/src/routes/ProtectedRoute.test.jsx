@@ -61,14 +61,22 @@ describe('ProtectedRoute', () => {
     expect(screen.getByText('Protected Content')).toBeInTheDocument();
   });
 
-  it('redirects non-admins away from admin-only routes', () => {
+  it('redirects editors away from admin-only routes to dashboard and redirects viewers to login', () => {
     mockUseAuth.mockReturnValue({
-      user: { id: '1', role: 'employee' },
+      user: { id: '1', role: 'editor' },
       token: 'tok',
       loading: false,
     });
     renderWithRoute('/admin-only');
     expect(screen.getByText('Dashboard Page')).toBeInTheDocument();
+
+    mockUseAuth.mockReturnValue({
+      user: { id: '2', role: 'viewer' },
+      token: 'tok',
+      loading: false,
+    });
+    renderWithRoute('/admin-only');
+    expect(screen.getByText('Login Page')).toBeInTheDocument();
   });
 
   it('allows admins to access admin-only routes', () => {
@@ -96,6 +104,6 @@ describe('ProtectedRoute', () => {
       loading: false,
     });
     renderWithRoute('/editor-area');
-    expect(screen.getByText('Dashboard Page')).toBeInTheDocument();
+    expect(screen.getByText('Login Page')).toBeInTheDocument();
   });
 });

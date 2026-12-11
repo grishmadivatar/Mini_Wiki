@@ -1,0 +1,8 @@
+Production Deployment Runbook
+
+1. Pre-Deployment Checklist
+Verify all automated unit and integration tests pass on the main branch before tagging a release.
+Confirm database migrations are backward-compatible and tested against staging.
+
+2. Rollback Procedure
+If error rates exceed 2 percent for five consecutive minutes after release, run the rollback pipeline immediately and notify the on-call lead.

@@ -16,13 +16,13 @@ Retrieval-Augmented Generation (RAG) over the organization's own documents.
 
 ## Core capabilities
 
-1. **Authentication & authorization** — JWT-based auth, `admin` / `employee` roles,
+1. **Authentication & authorization** — JWT-based auth, `admin` / `editor` / `viewer` roles,
    backend-enforced permissions on every protected route.
 2. **Document management** — upload PDF/DOCX/TXT/Markdown, categorize, tag, track
    processing status (`uploaded` → `processing` → `processed`/`failed`), edit metadata,
    delete, restrict visibility to specific users.
 3. **RAG pipeline** — LangChain-based loaders/splitters, configurable embeddings
-   (local sentence-transformers or OpenAI-compatible), pgvector-backed storage in
+   (cached local embeddings or deterministic fallback), database-backed storage in
    PostgreSQL, permission-aware semantic retrieval, and a LangGraph workflow that
    generates an answer (or an honest "not enough information" / retrieval-only
    response when no LLM is configured).

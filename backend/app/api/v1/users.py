@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_admin
 from app.database.connection import get_db
 from app.models.user import User
 from app.repositories import audit_repository, user_repository
@@ -20,7 +20,11 @@ class ProfileUpdateRequest(BaseModel):
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def create_user(payload: UserDirectCreate, db: Session = Depends(get_db)):
+def create_user(
+    payload: UserDirectCreate,
+    db: Session = Depends(get_db),
+    _=Depends(require_admin),
+):
     password = payload.password or secrets.token_urlsafe(12)
     try:
         user = register_user(
@@ -52,7 +56,7 @@ def update_profile(
 
 
 @router.get("/{user_id}", response_model=UserOut)
-def get_user_by_id(user_id: str, db: Session = Depends(get_db)):
+def get_user_by_id(user_id: str, db: Session = Depends(get_db), _=Depends(require_admin)):
     user = user_repository.get_by_id(db, user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")

@@ -80,8 +80,14 @@ export function Dashboard() {
     <div className="page">
       <div className="page-header">
         <div>
-          <h1>Welcome back, {user?.full_name?.split(' ')[0] || 'there'} 👋</h1>
-          <p className="page-subtitle">Here's what's happening in your knowledge base today.</p>
+          <h1>
+            {user?.full_name ? `Welcome back, ${user.full_name.split(' ')[0]} 👋` : 'Mini Wiki Knowledge Portal 👋'}
+          </h1>
+          <p className="page-subtitle">
+            {user
+              ? "Here's what's happening in your knowledge base today."
+              : 'Browse and search publicly approved internal knowledge documents and articles.'}
+          </p>
         </div>
       </div>
 
@@ -94,7 +100,7 @@ export function Dashboard() {
           <form className="row" onSubmit={handleSearchSubmit} style={{ marginBottom: 24 }}>
             <input
               className="input"
-              placeholder="Search articles & documents…"
+              placeholder="Search knowledge directory, PDFs, DOCX, articles…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />

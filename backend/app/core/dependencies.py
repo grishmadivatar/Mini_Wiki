@@ -12,18 +12,18 @@ from app.models.user import User, UserRole
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def get_current_user(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
-) -> User:
+def _resolve_user_from_credentials(
+    credentials: Optional[HTTPAuthorizationCredentials],
+    db: Session,
+) -> Optional[User]:
+    if credentials is None:
+        return None
+
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    if credentials is None:
-        raise credentials_exception
-
     payload = decode_access_token(credentials.credentials)
     if payload is None or "sub" not in payload:
         raise credentials_exception
@@ -31,6 +31,31 @@ def get_current_user(
     user = db.get(User, payload["sub"])
     if user is None or not user.is_active:
         raise credentials_exception
+    token_role = payload.get("role")
+    if not token_role or str(token_role).lower() != user.role.value:
+        raise credentials_exception
+    return user
+
+
+def get_optional_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    """Returns the authenticated User if a valid Bearer token is sent, or None for public Viewers."""
+    return _resolve_user_from_credentials(credentials, db)
+
+
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    user = _resolve_user_from_credentials(credentials, db)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return user
 
 

@@ -1,19 +1,17 @@
 # Mini Wiki — AI-Powered Internal Knowledge Base Portal
 
-An enterprise internal knowledge base where employees upload, organize, and search
-company documents, and ask an AI assistant questions answered via Retrieval-Augmented
-Generation (RAG) over the organization's own documents — with honest source citations
-and a clearly labeled retrieval-only fallback when no LLM is configured.
+An internal knowledge base where employees can search approved documents and wiki
+articles, and authorized Editors/Admins can manage content. Search uses local indexing
+and extractive excerpts; no external LLM or downloaded model is required.
 
 ## Stack
 
 - **Frontend:** React 18 + Vite, React Router DOM, Axios, lucide-react
 - **Backend:** FastAPI, Pydantic, SQLAlchemy, Alembic, JWT auth (python-jose), Passlib/bcrypt
-- **Database:** PostgreSQL + pgvector
-- **AI:** LangChain (loaders/splitters), configurable embeddings (local
-  sentence-transformers or OpenAI-compatible), pgvector similarity search, an
-  OpenAI-compatible LLM provider (+ optional Ollama), and a LangGraph workflow for the
-  retrieve → generate → validate-sources RAG flow
+- **Database:** PostgreSQL + optional pgvector in deployment; SQLite is supported for
+  local development and tests
+- **Search:** recursive PDF/DOCX/TXT/Markdown/HTML indexing, keyword/phrase relevance
+  ranking, and locally computed similarity with a deterministic fallback
 
 ## Project layout
 
@@ -63,11 +61,9 @@ Full instructions, environment variables, and troubleshooting: **[docs/LOCAL_SET
 
 ## Testing
 
-- Backend: `cd backend && pytest` (24 tests — auth, roles, document CRUD, permission
-  filtering, document loading/chunking, embeddings, vector similarity ranking, the
-  full ingest → retrieve → chat/search/summarize RAG flow). No network, Postgres, or
-  LLM key required — mocked embeddings and the built-in retrieval-only fallback make
-  the suite fully self-contained.
+- Backend: `cd backend && pytest` (auth, roles, document CRUD, permission filtering,
+  directory indexing, extraction, search, and RAG workflows). The suite uses an
+  in-memory SQLite database and does not require network access, PostgreSQL, or an LLM.
 - Frontend: `cd frontend && npx vitest run` (AuthContext, ProtectedRoute, and key
   component rendering tests).
 

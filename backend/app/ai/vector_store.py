@@ -7,7 +7,7 @@ embeddings and ranking them with an in-app cosine-similarity computation.
 """
 import math
 from dataclasses import dataclass
-from typing import List
+from typing import List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
@@ -52,7 +52,7 @@ def cosine_similarity(a: List[float], b: List[float]) -> float:
     return dot / (norm_a * norm_b)
 
 
-def similarity_search(db: Session, query_embedding: List[float], user: User, top_k: int = 5) -> List[ScoredChunk]:
+def similarity_search(db: Session, query_embedding: List[float], user: Optional[User], top_k: int = 5) -> List[ScoredChunk]:
     """Return the top_k document chunks most similar to query_embedding that `user` is
     authorized to view (PUBLIC documents, or RESTRICTED documents the user has an explicit
     DocumentPermission grant for, or all documents for admins), ranked by similarity.

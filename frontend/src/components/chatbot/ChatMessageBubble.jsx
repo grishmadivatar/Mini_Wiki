@@ -16,7 +16,7 @@ export function ChatMessageBubble({ message }) {
           {!isUser && message.is_fallback ? (
             <div className="chat-bubble__fallback">
               <AlertTriangle size={13} />
-              <span>Retrieval-only mode (no AI model configured)</span>
+              <span>Retrieval-only mode (document-based answer)</span>
             </div>
           ) : null}
           <p className="chat-bubble__text">{message.content}</p>

@@ -1,15 +1,17 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import Spinner from '../components/common/Spinner.jsx';
 import { ROLES } from '../utils/constants';
 
 export function ProtectedRoute({ children, adminOnly = false, allowedRoles = null }) {
   const { user, token, loading } = useAuth();
+  const { t } = useTranslation();
   const location = useLocation();
 
   if (loading) {
-    return <Spinner center label="Checking your session…" />;
+    return <Spinner center label={t('app.loadingSession')} />;
   }
 
   if (!token || !user) {

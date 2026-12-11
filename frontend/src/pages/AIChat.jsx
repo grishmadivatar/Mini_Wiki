@@ -7,20 +7,22 @@ import Button from '../components/common/Button.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import { ConfirmDialog } from '../components/common/Modal.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import { useToast } from '../components/common/ToastProvider.jsx';
 import chatService from '../services/chatService';
 import { getErrorMessage } from '../utils/helpers';
 import './AIChat.css';
 
 const SUGGESTED_QUESTIONS = [
-  'What is the leave and remote work policy?',
-  'How are disaster recovery drills conducted?',
-  'What are the onboarding milestones for new hires?',
-  'What is the rollback procedure for deployments?',
+  { key: 'chat.suggested1', query: 'What is the leave and remote work policy?' },
+  { key: 'chat.suggested2', query: 'How are disaster recovery drills conducted?' },
+  { key: 'chat.suggested3', query: 'What are the onboarding milestones for new hires?' },
+  { key: 'chat.suggested4', query: 'What is the rollback procedure for deployments?' },
 ];
 
 export function AIChat() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const toast = useToast();
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
@@ -52,7 +54,7 @@ export function AIChat() {
       const res = await chatService.listConversations();
       setConversations(res);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not load conversations.'));
+      toast.error(getErrorMessage(err, t('chat.loadConversationsError')));
     } finally {
       setLoadingConversations(false);
     }
@@ -65,7 +67,7 @@ export function AIChat() {
       const res = await chatService.getConversation(id);
       setMessages(res.messages || []);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not load this conversation.'));
+      toast.error(getErrorMessage(err, t('chat.loadConversationError')));
     } finally {
       setLoadingMessages(false);
     }
@@ -82,9 +84,9 @@ export function AIChat() {
       await chatService.deleteConversation(deleteTarget);
       setConversations((prev) => prev.filter((c) => c.id !== deleteTarget));
       if (activeId === deleteTarget) handleNew();
-      toast.success('Conversation deleted.');
+      toast.success(t('chat.deletedToast'));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not delete conversation.'));
+      toast.error(getErrorMessage(err, t('chat.deleteError')));
     } finally {
       setDeleteTarget(null);
     }
@@ -93,7 +95,7 @@ export function AIChat() {
   async function sendQuestion(question) {
     const trimmed = (question || '').trim();
     if (!trimmed) {
-      toast.error('Please enter a question.');
+      toast.error(t('chat.enterQuestion'));
       return;
     }
     const userMessage = { id: `local-${Date.now()}`, role: 'user', content: trimmed };
@@ -115,7 +117,7 @@ export function AIChat() {
         loadConversations();
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not get a response from the assistant.'));
+      toast.error(getErrorMessage(err, t('chat.errorResponse')));
       setMessages((prev) => prev.filter((m) => m.id !== userMessage.id));
     } finally {
       setAsking(false);
@@ -137,15 +139,15 @@ export function AIChat() {
         <div className="ai-chat__header row-between">
           <div>
             <h1>
-              <MessageSquareText size={20} /> AI Assistant
+              <MessageSquareText size={20} /> {t('chat.title')}
             </h1>
             <p className="text-muted">
-              Ask questions answered directly from the indexed knowledge directory with source citations.
+              {t('chat.subtitle')}
             </p>
           </div>
           {!user && messages.length > 0 ? (
             <Button variant="secondary" icon={RotateCcw} onClick={handleNew}>
-              Clear Chat
+              {t('chat.clearChat')}
             </Button>
           ) : null}
         </div>
@@ -158,13 +160,18 @@ export function AIChat() {
             <div className="ai-chat__empty">
               <EmptyState
                 icon={MessageSquareText}
-                title="Ask the Knowledge Base"
-                message="Questions are answered using matching passages from your organization's documents. Try one of these:"
+                title={t('chat.emptyTitle')}
+                message={t('chat.emptyMsg')}
               />
               <div className="ai-chat__suggestions">
-                {SUGGESTED_QUESTIONS.map((q) => (
-                  <button key={q} type="button" className="ai-chat__suggestion" onClick={() => sendQuestion(q)}>
-                    {q}
+                {SUGGESTED_QUESTIONS.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className="ai-chat__suggestion"
+                    onClick={() => sendQuestion(item.query)}
+                  >
+                    {t(item.key)}
                   </button>
                 ))}
               </div>
@@ -174,7 +181,7 @@ export function AIChat() {
           )}
           {asking ? (
             <div className="row text-muted">
-              <Loader2 size={16} className="btn__spin" /> Searching knowledge documents…
+              <Loader2 size={16} className="btn__spin" /> {t('chat.thinking')}
             </div>
           ) : null}
         </div>
@@ -183,9 +190,9 @@ export function AIChat() {
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title="Delete conversation"
-        message="Are you sure you want to delete this conversation? This cannot be undone."
-        confirmLabel="Delete"
+        title={t('chat.deleteDialogTitle')}
+        message={t('chat.deleteDialogMsg')}
+        confirmLabel={t('app.delete')}
         onConfirm={handleDeleteConfirmed}
         onCancel={() => setDeleteTarget(null)}
       />

@@ -20,10 +20,14 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error?.response?.status === 401) {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        window.location.assign('/login');
+      const hadToken = Boolean(localStorage.getItem(TOKEN_KEY));
+      const skipRedirect = Boolean(error?.config?._skipAuthRedirect);
+      if (hadToken || !skipRedirect) {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+          window.location.assign('/login');
+        }
       }
     }
     return Promise.reject(error);

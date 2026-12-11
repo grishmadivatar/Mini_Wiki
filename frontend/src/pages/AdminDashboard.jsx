@@ -16,6 +16,7 @@ import EmptyState from '../components/common/EmptyState.jsx';
 import Badge from '../components/common/Badge.jsx';
 import StatCard from '../components/dashboard/StatCard.jsx';
 import adminService from '../services/adminService';
+import { useTranslation } from '../hooks/useTranslation.js';
 import { getErrorMessage, formatDate } from '../utils/helpers';
 import './AdminDashboard.css';
 
@@ -27,6 +28,7 @@ const STATUS_TONE = {
 };
 
 export function AdminDashboard() {
+  const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,7 +42,7 @@ export function AdminDashboard() {
         const res = await adminService.dashboard();
         if (!cancelled) setData(res);
       } catch (err) {
-        if (!cancelled) setError(getErrorMessage(err, 'Could not load admin dashboard.'));
+        if (!cancelled) setError(getErrorMessage(err, t('admin.loadDashboardError')));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -49,13 +51,13 @@ export function AdminDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
-  if (loading) return <Spinner center label="Loading admin dashboard…" />;
+  if (loading) return <Spinner center label={t('admin.loadingDashboard')} />;
   if (error || !data) {
     return (
       <div className="page">
-        <EmptyState title="Could not load dashboard" message={error} />
+        <EmptyState title={t('dashboard.loadErrorTitle')} message={error} />
       </div>
     );
   }
@@ -67,29 +69,29 @@ export function AdminDashboard() {
       <div className="page-header">
         <div>
           <h1>
-            <ShieldCheck size={22} /> Admin Dashboard
+            <ShieldCheck size={22} /> {t('admin.dashboardTitle')}
           </h1>
-          <p className="page-subtitle">Platform-wide statistics and recent activity.</p>
+          <p className="page-subtitle">{t('admin.dashboardSubtitle')}</p>
         </div>
         <Link to="/admin/users">
           <Button variant="secondary" icon={Users}>
-            Manage Users
+            {t('admin.manageUsers')}
           </Button>
         </Link>
       </div>
 
       <div className="grid grid-cols-4" style={{ marginBottom: 24 }}>
-        <StatCard label="Total Users" value={data.total_users} icon={Users} />
-        <StatCard label="Wiki Articles" value={data.total_articles ?? 0} icon={FileStack} />
-        <StatCard label="Total Documents" value={data.total_documents} icon={FileStack} />
-        <StatCard label="Processed Docs" value={data.processed_documents} icon={CheckCircle2} tone="success" />
+        <StatCard label={t('admin.totalUsers')} value={data.total_users} icon={Users} />
+        <StatCard label={t('admin.wikiArticles')} value={data.total_articles ?? 0} icon={FileStack} />
+        <StatCard label={t('admin.totalDocs')} value={data.total_documents} icon={FileStack} />
+        <StatCard label={t('admin.processedDocs')} value={data.processed_documents} icon={CheckCircle2} tone="success" />
       </div>
 
       <div className="grid grid-cols-2">
         <Card>
-          <h2>Documents by Category</h2>
+          <h2>{t('admin.docsByCategory')}</h2>
           {data.category_stats.length === 0 ? (
-            <EmptyState title="No categories yet" message="Create categories to see distribution here." />
+            <EmptyState title={t('categories.emptyTitle')} message={t('admin.noCatsMsg')} />
           ) : (
             <div className="stack" style={{ gap: 10 }}>
               {data.category_stats.map((stat) => (
@@ -111,27 +113,27 @@ export function AdminDashboard() {
           {data.failed_documents > 0 ? (
             <p className="text-muted" style={{ marginTop: 12 }}>
               <XCircle size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              {data.failed_documents} document{data.failed_documents === 1 ? '' : 's'} failed processing.
+              {t('admin.failedDocs', { count: data.failed_documents })}
             </p>
           ) : null}
         </Card>
 
         <Card>
           <div className="row-between">
-            <h2>Recent Uploads</h2>
+            <h2>{t('admin.recentUploads')}</h2>
             <Link to="/knowledge-base" className="row">
-              View all <ArrowRight size={14} />
+              {t('admin.viewAll')} <ArrowRight size={14} />
             </Link>
           </div>
           {data.recent_uploads.length === 0 ? (
-            <EmptyState title="No uploads yet" message="Recent document uploads will appear here." />
+            <EmptyState title={t('admin.noUploadsTitle')} message={t('admin.noUploadsMsg')} />
           ) : (
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Title</th>
-                  <th>Status</th>
-                  <th>Uploaded</th>
+                  <th>{t('kb.titleLabel')}</th>
+                  <th>{t('kb.status')}</th>
+                  <th>{t('admin.uploadedCol')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -153,7 +155,7 @@ export function AdminDashboard() {
       </div>
 
       <p className="text-muted" style={{ marginTop: 16, fontSize: '0.8rem' }}>
-        Last updated {formatDate(data.generated_at)}
+        {t('admin.lastUpdated', { date: formatDate(data.generated_at) })}
       </p>
     </div>
   );

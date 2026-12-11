@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
 import FormField, { Input, Textarea, Select } from '../common/FormField.jsx';
+import { useTranslation } from '../../hooks/useTranslation.js';
 
 export function EditDocumentModal({ open, document: doc, categories, onClose, onSave, saving }) {
+  const { t } = useTranslation();
   const [title, setTitle] = useState(doc?.title || '');
   const [description, setDescription] = useState(doc?.description || '');
   const [categoryId, setCategoryId] = useState(doc?.category?.id || '');
@@ -26,7 +28,7 @@ export function EditDocumentModal({ open, document: doc, categories, onClose, on
   function handleSubmit(e) {
     e.preventDefault();
     if (!title.trim()) {
-      setError('Title is required.');
+      setError(t('kb.titleRequired'));
       return;
     }
     setError('');
@@ -45,33 +47,33 @@ export function EditDocumentModal({ open, document: doc, categories, onClose, on
   return (
     <Modal
       open={open}
-      title="Edit Document"
+      title={t('kb.editDocTitle')}
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Cancel
+            {t('app.cancel')}
           </Button>
           <Button onClick={handleSubmit} loading={saving}>
-            Save Changes
+            {t('kb.saveChanges')}
           </Button>
         </>
       }
     >
       <form onSubmit={handleSubmit}>
-        <FormField label="Title" required error={error} htmlFor="edit-doc-title">
+        <FormField label={t('kb.titleLabel')} required error={error} htmlFor="edit-doc-title">
           <Input id="edit-doc-title" value={title} onChange={(e) => setTitle(e.target.value)} />
         </FormField>
-        <FormField label="Description" htmlFor="edit-doc-description">
+        <FormField label={t('kb.descriptionLabel')} htmlFor="edit-doc-description">
           <Textarea
             id="edit-doc-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
         </FormField>
-        <FormField label="Category" htmlFor="edit-doc-category">
+        <FormField label={t('kb.category')} htmlFor="edit-doc-category">
           <Select id="edit-doc-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">Uncategorized</option>
+            <option value="">{t('kb.uncategorized')}</option>
             {categories.map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.name}
@@ -79,13 +81,13 @@ export function EditDocumentModal({ open, document: doc, categories, onClose, on
             ))}
           </Select>
         </FormField>
-        <FormField label="Visibility" htmlFor="edit-doc-visibility">
+        <FormField label={t('kb.visibility')} htmlFor="edit-doc-visibility">
           <Select id="edit-doc-visibility" value={visibility} onChange={(e) => setVisibility(e.target.value)}>
-            <option value="public">Public — all employees</option>
-            <option value="restricted">Restricted — specific users</option>
+            <option value="public">{t('kb.publicOption')}</option>
+            <option value="restricted">{t('kb.restrictedOption')}</option>
           </Select>
         </FormField>
-        <FormField label="Tags" htmlFor="edit-doc-tags" hint="Comma-separated">
+        <FormField label={t('kb.tagsLabel')} htmlFor="edit-doc-tags" hint={t('kb.tagsHint')}>
           <Input id="edit-doc-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
         </FormField>
       </form>

@@ -2,9 +2,11 @@ import React from 'react';
 import { Bot, User, AlertTriangle } from 'lucide-react';
 import SourceCitationCard from './SourceCitationCard.jsx';
 import Badge from '../common/Badge.jsx';
+import { useTranslation } from '../../hooks/useTranslation.js';
 import './ChatMessageBubble.css';
 
 export function ChatMessageBubble({ message }) {
+  const { t } = useTranslation();
   const isUser = message.role === 'user';
   return (
     <div className={`chat-bubble-row ${isUser ? 'chat-bubble-row--user' : ''}`}>
@@ -16,21 +18,21 @@ export function ChatMessageBubble({ message }) {
           {!isUser && message.is_fallback ? (
             <div className="chat-bubble__fallback">
               <AlertTriangle size={13} />
-              <span>Retrieval-only mode (document-based answer)</span>
+              <span>{t('chat.retrievalBadge')}</span>
             </div>
           ) : null}
           <p className="chat-bubble__text">{message.content}</p>
         </div>
         {!isUser && message.sources && message.sources.length > 0 ? (
           <div className="chat-bubble__sources">
-            <span className="text-muted chat-bubble__sources-label">Sources</span>
+            <span className="text-muted chat-bubble__sources-label">{t('chat.sourcesLabel')}</span>
             {message.sources.map((source, idx) => (
               <SourceCitationCard key={source.chunk_id || idx} source={source} />
             ))}
           </div>
         ) : null}
         {!isUser && message.has_sufficient_context === false ? (
-          <Badge tone="warning">Limited context available</Badge>
+          <Badge tone="warning">{t('chat.limitedContext')}</Badge>
         ) : null}
       </div>
     </div>

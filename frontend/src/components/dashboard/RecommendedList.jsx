@@ -3,15 +3,17 @@ import { Link } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import EmptyState from '../common/EmptyState.jsx';
 import Badge from '../common/Badge.jsx';
+import { useTranslation } from '../../hooks/useTranslation.js';
 import './RecommendedList.css';
 
 export function RecommendedList({ items }) {
+  const { t } = useTranslation();
   if (!items || items.length === 0) {
     return (
       <EmptyState
         icon={Sparkles}
-        title="No recommendations yet"
-        message="Keep exploring documents to get personalized suggestions."
+        title={t('dashboard.noRecommendationsTitle')}
+        message={t('dashboard.noRecommendationsMsg')}
       />
     );
   }

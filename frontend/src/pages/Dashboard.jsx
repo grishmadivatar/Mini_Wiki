@@ -10,6 +10,7 @@ import RecommendedList from '../components/dashboard/RecommendedList.jsx';
 import ArticleCard from '../components/articles/ArticleCard.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import articleService from '../services/articleService';
 import documentService from '../services/documentService';
 import categoryService from '../services/categoryService';
@@ -17,6 +18,7 @@ import { getErrorMessage, getRecentDocumentIds } from '../utils/helpers';
 
 export function Dashboard() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -53,7 +55,7 @@ export function Dashboard() {
           }
         }
       } catch (err) {
-        if (!cancelled) setError(getErrorMessage(err, 'Could not load your dashboard.'));
+        if (!cancelled) setError(getErrorMessage(err, t('dashboard.loadError')));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -63,7 +65,7 @@ export function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   function handleSearchSubmit(e) {
     e.preventDefault();
@@ -73,7 +75,7 @@ export function Dashboard() {
   }
 
   if (loading) {
-    return <Spinner center label="Loading your dashboard…" />;
+    return <Spinner center label={t('dashboard.loading')} />;
   }
 
   return (
@@ -81,53 +83,53 @@ export function Dashboard() {
       <div className="page-header">
         <div>
           <h1>
-            {user?.full_name ? `Welcome back, ${user.full_name.split(' ')[0]} 👋` : 'Mini Wiki Knowledge Portal 👋'}
+            {user?.full_name
+              ? t('dashboard.welcomeBack', { name: user.full_name.split(' ')[0] })
+              : t('dashboard.publicWelcome')}
           </h1>
           <p className="page-subtitle">
-            {user
-              ? "Here's what's happening in your knowledge base today."
-              : 'Browse and search publicly approved internal knowledge documents and articles.'}
+            {user ? t('dashboard.authSubtitle') : t('dashboard.publicSubtitle')}
           </p>
         </div>
       </div>
 
       {error ? (
         <Card className="stack">
-          <EmptyState title="Could not load dashboard" message={error} />
+          <EmptyState title={t('dashboard.loadErrorTitle')} message={error} />
         </Card>
       ) : (
         <>
           <form className="row" onSubmit={handleSearchSubmit} style={{ marginBottom: 24 }}>
             <input
               className="input"
-              placeholder="Search knowledge directory, PDFs, DOCX, articles…"
+              placeholder={t('dashboard.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
             <Button type="submit" icon={SearchIcon}>
-              Search
+              {t('app.search')}
             </Button>
             <Link to="/chat">
               <Button type="button" variant="secondary" icon={MessageSquareText}>
-                Ask AI Assistant
+                {t('dashboard.askAssistant')}
               </Button>
             </Link>
           </form>
 
           <div className="grid grid-cols-4" style={{ marginBottom: 24 }}>
-            <StatCard label="Wiki Articles" value={articlesData.total} icon={BookText} />
-            <StatCard label="Accessible Documents" value={documentsData.total} icon={FileStack} />
-            <StatCard label="Categories" value={categories.length} icon={FolderKanban} />
-            <StatCard label="Recently Viewed" value={getRecentDocumentIds().length} icon={Clock} />
+            <StatCard label={t('dashboard.wikiArticles')} value={articlesData.total} icon={BookText} />
+            <StatCard label={t('dashboard.accessibleDocuments')} value={documentsData.total} icon={FileStack} />
+            <StatCard label={t('dashboard.categories')} value={categories.length} icon={FolderKanban} />
+            <StatCard label={t('dashboard.recentlyViewed')} value={getRecentDocumentIds().length} icon={Clock} />
           </div>
 
           <Card style={{ marginBottom: 24 }}>
             <div className="row-between" style={{ marginBottom: 12 }}>
-              <h2 style={{ margin: 0 }}>Recent Wiki Articles</h2>
-              <Link to="/articles">View all articles →</Link>
+              <h2 style={{ margin: 0 }}>{t('dashboard.recentArticles')}</h2>
+              <Link to="/articles">{t('dashboard.viewAllArticles')}</Link>
             </div>
             {articlesData.items.length === 0 ? (
-              <EmptyState title="No articles yet" message="Wiki articles will appear here once created." />
+              <EmptyState title={t('dashboard.noArticlesTitle')} message={t('dashboard.noArticlesMsg')} />
             ) : (
               <div className="stack">
                 {articlesData.items.map((article) => (
@@ -139,11 +141,11 @@ export function Dashboard() {
 
           <div className="grid grid-cols-2">
             <Card>
-              <h2>Recently Uploaded</h2>
+              <h2>{t('dashboard.recentlyUploaded')}</h2>
               <RecentDocumentsList documents={documentsData.items} />
             </Card>
             <Card>
-              <h2>Recommended For You</h2>
+              <h2>{t('dashboard.recommended')}</h2>
               <RecommendedList items={recommendations} />
             </Card>
           </div>

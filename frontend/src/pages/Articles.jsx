@@ -7,6 +7,7 @@ import EmptyState from '../components/common/EmptyState.jsx';
 import { Select } from '../components/common/FormField.jsx';
 import ArticleCard from '../components/articles/ArticleCard.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import articleService from '../services/articleService';
 import categoryService from '../services/categoryService';
 import { getErrorMessage } from '../utils/helpers';
@@ -16,6 +17,7 @@ const PAGE_SIZE = 10;
 
 export function Articles() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const canEdit = user?.role === ROLES.ADMIN || user?.role === ROLES.EDITOR;
   const isAdmin = user?.role === ROLES.ADMIN;
@@ -62,7 +64,7 @@ export function Articles() {
         const res = await articleService.list(params);
         if (!cancelled) setData(res);
       } catch (err) {
-        if (!cancelled) setError(getErrorMessage(err, 'Could not load articles.'));
+        if (!cancelled) setError(getErrorMessage(err, t('articles.loadError')));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -73,7 +75,7 @@ export function Articles() {
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [filters, page, isAdmin]);
+  }, [filters, page, isAdmin, t]);
 
   function updateFilter(key, value) {
     const next = { ...filters, [key]: value };
@@ -94,15 +96,15 @@ export function Articles() {
       <div className="page-header">
         <div>
           <h1>
-            <BookText size={22} /> Wiki Articles
+            <BookText size={22} /> {t('articles.title')}
           </h1>
           <p className="page-subtitle">
-            Browse, filter, and maintain internal knowledge base articles and version history.
+            {t('articles.subtitle')}
           </p>
         </div>
         {canEdit ? (
           <Link to="/articles/new">
-            <Button icon={FilePlus2}>New Article</Button>
+            <Button icon={FilePlus2}>{t('articles.newArticle')}</Button>
           </Link>
         ) : null}
       </div>
@@ -112,17 +114,17 @@ export function Articles() {
           <Search size={16} />
           <input
             className="input"
-            placeholder="Search by title, content, or keyword…"
+            placeholder={t('articles.searchPlaceholder')}
             value={filters.q}
             onChange={(e) => updateFilter('q', e.target.value)}
           />
         </div>
         <Select
-          aria-label="Filter by category"
+          aria-label={t('kb.category')}
           value={filters.category}
           onChange={(e) => updateFilter('category', e.target.value)}
         >
-          <option value="">All categories</option>
+          <option value="">{t('search.allCategories')}</option>
           {categories.map((cat) => (
             <option key={cat.id} value={cat.id}>
               {cat.name}
@@ -130,19 +132,19 @@ export function Articles() {
           ))}
         </Select>
         <Select
-          aria-label="Filter by status"
+          aria-label={t('kb.status')}
           value={filters.status}
           onChange={(e) => updateFilter('status', e.target.value)}
         >
-          <option value="">All statuses</option>
-          <option value="draft">Draft</option>
-          <option value="published">Published</option>
-          <option value="archived">Archived</option>
+          <option value="">{t('search.allStatuses')}</option>
+          <option value="draft">{t('articles.draft')}</option>
+          <option value="published">{t('articles.published')}</option>
+          <option value="archived">{t('articles.archived')}</option>
         </Select>
         <input
           className="input"
           style={{ minWidth: 160 }}
-          placeholder="Filter by tag…"
+          placeholder={t('articles.tagPlaceholder')}
           value={filters.tag}
           onChange={(e) => updateFilter('tag', e.target.value)}
         />
@@ -153,20 +155,20 @@ export function Articles() {
               checked={filters.include_deleted}
               onChange={(e) => updateFilter('include_deleted', e.target.checked)}
             />
-            Show soft-deleted
+            {t('articles.showDeleted')}
           </label>
         ) : null}
       </div>
 
       {loading ? (
-        <Spinner center label="Loading articles…" />
+        <Spinner center label={t('articles.loading')} />
       ) : error ? (
-        <EmptyState icon={FileX} title="Something went wrong" message={error} />
+        <EmptyState icon={FileX} title={t('app.somethingWrong')} message={error} />
       ) : data.items.length === 0 ? (
         <EmptyState
           icon={FileX}
-          title="No articles found"
-          message={canEdit ? 'Create a new article or adjust your filters.' : 'Try adjusting your filters or search terms.'}
+          title={t('articles.noArticlesTitle')}
+          message={canEdit ? t('articles.noArticlesEditorMsg') : t('articles.noArticlesViewerMsg')}
         />
       ) : (
         <>
@@ -182,17 +184,17 @@ export function Articles() {
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Previous
+                {t('app.previous')}
               </Button>
               <span className="text-muted">
-                Page {page} of {totalPages}
+                {t('app.pageOf', { page, total: totalPages })}
               </span>
               <Button
                 variant="secondary"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
-                Next
+                {t('app.next')}
               </Button>
             </div>
           ) : null}

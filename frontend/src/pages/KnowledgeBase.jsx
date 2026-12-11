@@ -7,6 +7,7 @@ import EmptyState from '../components/common/EmptyState.jsx';
 import DocumentFilterBar from '../components/documents/DocumentFilterBar.jsx';
 import DocumentCard from '../components/documents/DocumentCard.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import documentService from '../services/documentService';
 import categoryService from '../services/categoryService';
 import { getErrorMessage } from '../utils/helpers';
@@ -16,6 +17,7 @@ const PAGE_SIZE = 10;
 
 export function KnowledgeBase() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const canUpload = user?.role === ROLES.ADMIN || user?.role === ROLES.EDITOR;
   const [filters, setFilters] = useState({ q: '', category_id: '', from_date: '', to_date: '' });
   const [page, setPage] = useState(1);
@@ -43,7 +45,7 @@ export function KnowledgeBase() {
         const res = await documentService.list(params);
         if (!cancelled) setData(res);
       } catch (err) {
-        if (!cancelled) setError(getErrorMessage(err, 'Could not load documents.'));
+        if (!cancelled) setError(getErrorMessage(err, t('kb.loadError')));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -54,7 +56,7 @@ export function KnowledgeBase() {
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [filters, page]);
+  }, [filters, page, t]);
 
   function handleFilterChange(next) {
     setFilters(next);
@@ -68,13 +70,13 @@ export function KnowledgeBase() {
       <div className="page-header">
         <div>
           <h1>
-            <BookOpen size={22} /> Knowledge Base
+            <BookOpen size={22} /> {t('kb.title')}
           </h1>
-          <p className="page-subtitle">Browse and search all documents you have access to.</p>
+          <p className="page-subtitle">{t('kb.subtitle')}</p>
         </div>
         {canUpload ? (
           <Link to="/upload">
-            <Button icon={UploadCloud}>Upload Document</Button>
+            <Button icon={UploadCloud}>{t('kb.uploadBtn')}</Button>
           </Link>
         ) : null}
       </div>
@@ -82,14 +84,14 @@ export function KnowledgeBase() {
       <DocumentFilterBar filters={filters} categories={categories} onChange={handleFilterChange} />
 
       {loading ? (
-        <Spinner center label="Loading documents…" />
+        <Spinner center label={t('kb.loading')} />
       ) : error ? (
-        <EmptyState icon={FileX} title="Something went wrong" message={error} />
+        <EmptyState icon={FileX} title={t('app.somethingWrong')} message={error} />
       ) : data.items.length === 0 ? (
         <EmptyState
           icon={FileX}
-          title="No documents found"
-          message="Try adjusting your filters or search terms."
+          title={t('kb.noDocsTitle')}
+          message={t('kb.noDocsMsg')}
         />
       ) : (
         <>
@@ -105,17 +107,17 @@ export function KnowledgeBase() {
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Previous
+                {t('app.previous')}
               </Button>
               <span className="text-muted">
-                Page {page} of {totalPages}
+                {t('app.pageOf', { page, total: totalPages })}
               </span>
               <Button
                 variant="secondary"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
-                Next
+                {t('app.next')}
               </Button>
             </div>
           ) : null}

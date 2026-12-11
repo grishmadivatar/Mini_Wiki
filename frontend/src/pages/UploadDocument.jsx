@@ -11,6 +11,7 @@ import documentService from '../services/documentService';
 import categoryService from '../services/categoryService';
 import { getErrorMessage } from '../utils/helpers';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import { ROLES } from '../utils/constants';
 
 const STATUS_TONE = {
@@ -23,6 +24,7 @@ const STATUS_TONE = {
 export function UploadDocument() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const toast = useToast();
   const [categories, setCategories] = useState([]);
   const [submitting, setSubmitting] = useState(false);
@@ -38,9 +40,9 @@ export function UploadDocument() {
     try {
       const doc = await documentService.upload(formData);
       setUploadedDoc(doc);
-      toast.success('Document uploaded successfully. Processing has started.');
+      toast.success(t('upload.successToast'));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not upload this document.'));
+      toast.error(getErrorMessage(err, t('upload.errorToast')));
     } finally {
       setSubmitting(false);
     }
@@ -53,7 +55,7 @@ export function UploadDocument() {
       const doc = await documentService.get(uploadedDoc.id);
       setUploadedDoc(doc);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not refresh document status.'));
+      toast.error(getErrorMessage(err, t('upload.refreshError')));
     } finally {
       setRefreshing(false);
     }
@@ -64,10 +66,10 @@ export function UploadDocument() {
       <div className="page-header">
         <div>
           <h1>
-            <UploadCloud size={22} /> Upload Document
+            <UploadCloud size={22} /> {t('upload.title')}
           </h1>
           <p className="page-subtitle">
-            Add a new document to the knowledge base. It will be automatically processed and indexed.
+            {t('upload.subtitle')}
           </p>
         </div>
       </div>
@@ -83,7 +85,7 @@ export function UploadDocument() {
         </Card>
 
         <Card>
-          <h2>Processing Status</h2>
+          <h2>{t('upload.processingStatus')}</h2>
           {uploadedDoc ? (
             <div className="stack">
               <div className="row-between">
@@ -95,18 +97,18 @@ export function UploadDocument() {
               ) : null}
               <div className="row">
                 <Button variant="secondary" icon={RefreshCw} onClick={handleRefreshStatus} loading={refreshing}>
-                  Refresh Status
+                  {t('upload.refreshStatus')}
                 </Button>
                 <Button
                   variant="primary"
                   onClick={() => navigate(`/knowledge-base/${uploadedDoc.id}`)}
                 >
-                  View Document
+                  {t('upload.viewDocument')}
                 </Button>
               </div>
             </div>
           ) : (
-            <p className="text-muted">Upload a document to see its processing status here.</p>
+            <p className="text-muted">{t('upload.emptyStatus')}</p>
           )}
         </Card>
       </div>

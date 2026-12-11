@@ -8,6 +8,7 @@ import EmptyState from '../components/common/EmptyState.jsx';
 import Modal, { ConfirmDialog } from '../components/common/Modal.jsx';
 import FormField, { Input, Textarea } from '../components/common/FormField.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import { useToast } from '../components/common/ToastProvider.jsx';
 import categoryService from '../services/categoryService';
 import { getErrorMessage, formatDate } from '../utils/helpers';
@@ -15,6 +16,7 @@ import { ROLES } from '../utils/constants';
 
 export function Categories() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const isAdmin = user?.role === ROLES.ADMIN;
   const toast = useToast();
 
@@ -42,7 +44,7 @@ export function Categories() {
       const res = await categoryService.list();
       setCategories(res);
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not load categories.'));
+      setError(getErrorMessage(err, t('categories.loadError')));
     } finally {
       setLoading(false);
     }
@@ -67,7 +69,7 @@ export function Categories() {
   async function handleSave(e) {
     e.preventDefault();
     if (!name.trim()) {
-      setFormError('Category name is required.');
+      setFormError(t('categories.nameRequired'));
       return;
     }
     setSaving(true);
@@ -78,15 +80,15 @@ export function Categories() {
           description: description.trim(),
         });
         setCategories((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-        toast.success('Category updated.');
+        toast.success(t('categories.updatedToast'));
       } else {
         const created = await categoryService.create({ name: name.trim(), description: description.trim() });
         setCategories((prev) => [...prev, created]);
-        toast.success('Category created.');
+        toast.success(t('categories.createdToast'));
       }
       setModalOpen(false);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not save category.'));
+      toast.error(getErrorMessage(err, t('categories.saveError')));
     } finally {
       setSaving(false);
     }
@@ -98,9 +100,9 @@ export function Categories() {
     try {
       await categoryService.remove(deleteTarget.id);
       setCategories((prev) => prev.filter((c) => c.id !== deleteTarget.id));
-      toast.success('Category deleted.');
+      toast.success(t('categories.deletedToast'));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not delete category.'));
+      toast.error(getErrorMessage(err, t('categories.deleteError')));
     } finally {
       setDeleting(false);
       setDeleteTarget(null);
@@ -112,23 +114,23 @@ export function Categories() {
       <div className="page-header">
         <div>
           <h1>
-            <FolderKanban size={22} /> Categories
+            <FolderKanban size={22} /> {t('categories.title')}
           </h1>
-          <p className="page-subtitle">Browse document categories across the knowledge base.</p>
+          <p className="page-subtitle">{t('categories.subtitle')}</p>
         </div>
         {isAdmin ? (
           <Button icon={Plus} onClick={openCreate}>
-            New Category
+            {t('categories.newCategory')}
           </Button>
         ) : null}
       </div>
 
       {loading ? (
-        <Spinner center label="Loading categories…" />
+        <Spinner center label={t('categories.loading')} />
       ) : error ? (
-        <EmptyState icon={FolderX} title="Something went wrong" message={error} />
+        <EmptyState icon={FolderX} title={t('app.somethingWrong')} message={error} />
       ) : categories.length === 0 ? (
-        <EmptyState icon={FolderX} title="No categories yet" message="Create a category to organize documents." />
+        <EmptyState icon={FolderX} title={t('categories.emptyTitle')} message={t('categories.emptyMsg')} />
       ) : (
         <div className="grid grid-cols-3">
           {categories.map((category) => (
@@ -136,26 +138,29 @@ export function Categories() {
               <div className="row-between">
                 <h3>{category.name}</h3>
                 <span className="text-muted" style={{ fontSize: '0.82rem' }}>
-                  {category.article_count ?? 0} articles · {category.document_count} docs
+                  {t('categories.counts', {
+                    articles: category.article_count ?? 0,
+                    docs: category.document_count,
+                  })}
                 </span>
               </div>
-              <p className="text-muted">{category.description || 'No description provided.'}</p>
+              <p className="text-muted">{category.description || t('categories.noDesc')}</p>
               <p className="text-muted" style={{ fontSize: '0.78rem' }}>
-                Created {formatDate(category.created_at)}
+                {t('categories.createdOn', { date: formatDate(category.created_at) })}
               </p>
               <div className="row" style={{ flexWrap: 'wrap', marginTop: 8 }}>
                 <Link to={`/articles?category_id=${category.id}`}>
                   <Button variant="secondary" icon={ArrowRight}>
-                    Browse Articles
+                    {t('categories.browseArticles')}
                   </Button>
                 </Link>
                 {isAdmin ? (
                   <>
                     <Button variant="secondary" icon={Pencil} onClick={() => openEdit(category)}>
-                      Edit
+                      {t('app.edit')}
                     </Button>
                     <Button variant="danger" icon={Trash2} onClick={() => setDeleteTarget(category)}>
-                      Delete
+                      {t('app.delete')}
                     </Button>
                   </>
                 ) : null}
@@ -167,24 +172,24 @@ export function Categories() {
 
       <Modal
         open={modalOpen}
-        title={editingCategory ? 'Edit Category' : 'New Category'}
+        title={editingCategory ? t('categories.editCategory') : t('categories.newCategory')}
         onClose={() => setModalOpen(false)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setModalOpen(false)} disabled={saving}>
-              Cancel
+              {t('app.cancel')}
             </Button>
             <Button onClick={handleSave} loading={saving}>
-              Save
+              {t('app.save')}
             </Button>
           </>
         }
       >
         <form onSubmit={handleSave}>
-          <FormField label="Name" required error={formError} htmlFor="category-name">
+          <FormField label={t('auth.name')} required error={formError} htmlFor="category-name">
             <Input id="category-name" value={name} onChange={(e) => setName(e.target.value)} />
           </FormField>
-          <FormField label="Description" htmlFor="category-description">
+          <FormField label={t('kb.descriptionLabel')} htmlFor="category-description">
             <Textarea
               id="category-description"
               value={description}
@@ -196,9 +201,9 @@ export function Categories() {
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title="Delete category"
-        message={`Are you sure you want to delete "${deleteTarget?.name}"? Documents in this category will become uncategorized.`}
-        confirmLabel="Delete"
+        title={t('categories.deleteTitle')}
+        message={t('categories.deleteMsg', { name: deleteTarget?.name })}
+        confirmLabel={t('app.delete')}
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}

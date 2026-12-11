@@ -8,6 +8,7 @@ import EmptyState from '../components/common/EmptyState.jsx';
 import Modal, { ConfirmDialog } from '../components/common/Modal.jsx';
 import FormField, { Input, Select } from '../components/common/FormField.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import { useToast } from '../components/common/ToastProvider.jsx';
 import adminService from '../services/adminService';
 import { getErrorMessage, formatDate } from '../utils/helpers';
@@ -16,6 +17,7 @@ import './AdminDashboard.css';
 
 export function AdminUsers() {
   const { user: currentUser } = useAuth();
+  const { t } = useTranslation();
   const toast = useToast();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -43,7 +45,7 @@ export function AdminUsers() {
       const res = await adminService.listUsers();
       setUsers(res);
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not load users.'));
+      setError(getErrorMessage(err, t('admin.loadUsersError')));
     } finally {
       setLoading(false);
     }
@@ -61,10 +63,10 @@ export function AdminUsers() {
   async function handleCreateUser(e) {
     e.preventDefault();
     const errs = {};
-    if (!newName.trim()) errs.name = 'Name is required.';
-    if (!newEmail.trim()) errs.email = 'Email is required.';
-    else if (!/^\S+@\S+\.\S+$/.test(newEmail.trim())) errs.email = 'Enter a valid email.';
-    if (newPassword && newPassword.length < 6) errs.password = 'Password must be at least 6 characters.';
+    if (!newName.trim()) errs.name = t('auth.nameRequired');
+    if (!newEmail.trim()) errs.email = t('auth.emailRequired');
+    else if (!/^\S+@\S+\.\S+$/.test(newEmail.trim())) errs.email = t('auth.emailInvalid');
+    if (newPassword && newPassword.length < 6) errs.password = t('auth.passwordMin6');
     setCreateErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -77,10 +79,15 @@ export function AdminUsers() {
         ...(newPassword ? { password: newPassword } : {}),
       });
       setUsers((prev) => [created, ...prev]);
-      toast.success(`User "${created.full_name}" created as ${created.role}.`);
+      toast.success(
+        t('admin.userCreatedToast', {
+          name: created.full_name,
+          role: t(`roles.${created.role}`),
+        })
+      );
       setCreateOpen(false);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not create user.'));
+      toast.error(getErrorMessage(err, t('admin.userCreateError')));
     } finally {
       setCreating(false);
     }
@@ -91,9 +98,9 @@ export function AdminUsers() {
     try {
       const updated = await adminService.updateUser(user.id, { role });
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      toast.success(`${updated.full_name}'s role updated to ${role}.`);
+      toast.success(t('admin.roleUpdatedToast', { name: updated.full_name, role: t(`roles.${role}`) }));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not update role.'));
+      toast.error(getErrorMessage(err, t('admin.roleUpdateError')));
     } finally {
       setUpdatingId(null);
     }
@@ -104,9 +111,14 @@ export function AdminUsers() {
     try {
       const updated = await adminService.updateUser(user.id, { is_active: !user.is_active });
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      toast.success(`${updated.full_name} is now ${updated.is_active ? 'active' : 'inactive'}.`);
+      toast.success(
+        t('admin.statusUpdatedToast', {
+          name: updated.full_name,
+          status: updated.is_active ? t('admin.active') : t('admin.inactive'),
+        })
+      );
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not update user status.'));
+      toast.error(getErrorMessage(err, t('admin.statusUpdateError')));
     } finally {
       setUpdatingId(null);
     }
@@ -117,9 +129,14 @@ export function AdminUsers() {
     try {
       const updated = await adminService.approveUserRole(user.id);
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      toast.success(`Approved ${updated.full_name} as ${updated.role.toUpperCase()}.`);
+      toast.success(
+        t('admin.approvedToast', {
+          name: updated.full_name,
+          role: t(`roles.${updated.role}`),
+        })
+      );
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not approve role request.'));
+      toast.error(getErrorMessage(err, t('admin.approveError')));
     } finally {
       setUpdatingId(null);
     }
@@ -130,9 +147,9 @@ export function AdminUsers() {
     try {
       const updated = await adminService.rejectUserRole(user.id);
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      toast.info(`Rejected pending role request for ${updated.full_name}.`);
+      toast.info(t('admin.rejectedToast', { name: updated.full_name }));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not reject role request.'));
+      toast.error(getErrorMessage(err, t('admin.rejectError')));
     } finally {
       setUpdatingId(null);
     }
@@ -144,9 +161,9 @@ export function AdminUsers() {
     try {
       await adminService.deleteUser(deleteTarget.id);
       setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
-      toast.success('User deleted.');
+      toast.success(t('admin.userDeletedToast'));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not delete user.'));
+      toast.error(getErrorMessage(err, t('admin.userDeleteError')));
     } finally {
       setDeleting(false);
       setDeleteTarget(null);
@@ -158,33 +175,33 @@ export function AdminUsers() {
       <div className="page-header">
         <div>
           <h1>
-            <Users size={22} /> User Management
+            <Users size={22} /> {t('admin.usersTitle')}
           </h1>
-          <p className="page-subtitle">Create users and manage ADMIN / EDITOR / VIEWER access roles.</p>
+          <p className="page-subtitle">{t('admin.usersSubtitle')}</p>
         </div>
         <Button icon={UserPlus} onClick={openCreateModal}>
-          Create User
+          {t('admin.createUser')}
         </Button>
       </div>
 
       {loading ? (
-        <Spinner center label="Loading users…" />
+        <Spinner center label={t('admin.loadingUsers')} />
       ) : error ? (
-        <EmptyState title="Something went wrong" message={error} />
+        <EmptyState title={t('app.somethingWrong')} message={error} />
       ) : users.length === 0 ? (
-        <EmptyState title="No users found" message="Registered users will show up here." />
+        <EmptyState title={t('admin.noUsersTitle')} message={t('admin.noUsersMsg')} />
       ) : (
         <Card>
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Approval</th>
-                <th>Status</th>
-                <th>Joined</th>
-                <th>Actions</th>
+                <th>{t('auth.name')}</th>
+                <th>{t('auth.email')}</th>
+                <th>{t('auth.role')}</th>
+                <th>{t('admin.approvalCol')}</th>
+                <th>{t('admin.statusCol')}</th>
+                <th>{t('admin.joinedCol')}</th>
+                <th>{t('admin.actionsCol')}</th>
               </tr>
             </thead>
             <tbody>
@@ -199,22 +216,24 @@ export function AdminUsers() {
                       onChange={(e) => handleRoleChange(u, e.target.value)}
                       style={{ width: 140 }}
                     >
-                      <option value={ROLES.VIEWER}>VIEWER</option>
-                      <option value={ROLES.EDITOR}>EDITOR</option>
-                      <option value={ROLES.ADMIN}>ADMIN</option>
+                      <option value={ROLES.VIEWER}>{t('roles.viewer')}</option>
+                      <option value={ROLES.EDITOR}>{t('roles.editor')}</option>
+                      <option value={ROLES.ADMIN}>{t('roles.admin')}</option>
                     </Select>
                   </td>
                   <td>
                     {u.approval_status === 'pending' && u.requested_role ? (
                       <div className="row" style={{ gap: 6 }}>
-                        <Badge tone="warning">Pending {u.requested_role.toUpperCase()}</Badge>
+                        <Badge tone="warning">
+                          {t('admin.pendingRole', { role: t(`roles.${u.requested_role}`) })}
+                        </Badge>
                         <Button
                           variant="secondary"
                           icon={Check}
                           disabled={updatingId === u.id}
                           onClick={() => handleApproveRole(u)}
                         >
-                          Approve
+                          {t('admin.approve')}
                         </Button>
                         <Button
                           variant="danger"
@@ -222,7 +241,7 @@ export function AdminUsers() {
                           disabled={updatingId === u.id}
                           onClick={() => handleRejectRole(u)}
                         >
-                          Reject
+                          {t('admin.reject')}
                         </Button>
                       </div>
                     ) : (
@@ -240,7 +259,7 @@ export function AdminUsers() {
                       onClick={() => handleToggleActive(u)}
                     >
                       <Badge tone={u.is_active ? 'success' : 'danger'}>
-                        {u.is_active ? 'Active' : 'Inactive'}
+                        {u.is_active ? t('admin.active') : t('admin.inactive')}
                       </Badge>
                     </button>
                   </td>
@@ -248,7 +267,7 @@ export function AdminUsers() {
                   <td>
                     <button
                       type="button"
-                      aria-label={`Delete ${u.full_name}`}
+                      aria-label={`${t('app.delete')} ${u.full_name}`}
                       className="row"
                       style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-danger)' }}
                       disabled={u.id === currentUser?.id}
@@ -266,38 +285,38 @@ export function AdminUsers() {
 
       <Modal
         open={createOpen}
-        title="Create User"
+        title={t('admin.createUser')}
         onClose={() => setCreateOpen(false)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setCreateOpen(false)} disabled={creating}>
-              Cancel
+              {t('app.cancel')}
             </Button>
             <Button onClick={handleCreateUser} loading={creating}>
-              Create User
+              {t('admin.createUser')}
             </Button>
           </>
         }
       >
         <form onSubmit={handleCreateUser} noValidate>
-          <FormField label="Name" required error={createErrors.name} htmlFor="new-user-name">
+          <FormField label={t('auth.name')} required error={createErrors.name} htmlFor="new-user-name">
             <Input id="new-user-name" value={newName} onChange={(e) => setNewName(e.target.value)} />
           </FormField>
-          <FormField label="Email" required error={createErrors.email} htmlFor="new-user-email">
+          <FormField label={t('auth.email')} required error={createErrors.email} htmlFor="new-user-email">
             <Input id="new-user-email" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
           </FormField>
-          <FormField label="Role" required htmlFor="new-user-role">
+          <FormField label={t('auth.role')} required htmlFor="new-user-role">
             <Select id="new-user-role" value={newRole} onChange={(e) => setNewRole(e.target.value)}>
-              <option value={ROLES.VIEWER}>VIEWER (Read-only)</option>
-              <option value={ROLES.EDITOR}>EDITOR (Create &amp; Edit Articles)</option>
-              <option value={ROLES.ADMIN}>ADMIN (Full Governance)</option>
+              <option value={ROLES.VIEWER}>{t('roles.viewer')}</option>
+              <option value={ROLES.EDITOR}>{t('roles.editor')}</option>
+              <option value={ROLES.ADMIN}>{t('roles.admin')}</option>
             </Select>
           </FormField>
           <FormField
-            label="Password"
+            label={t('auth.password')}
             error={createErrors.password}
             htmlFor="new-user-password"
-            hint="Optional for simplified creation; required if user will sign in with password"
+            hint={t('admin.passwordHint')}
           >
             <Input
               id="new-user-password"
@@ -311,9 +330,9 @@ export function AdminUsers() {
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title="Delete user"
-        message={`Are you sure you want to delete "${deleteTarget?.full_name}"? This cannot be undone.`}
-        confirmLabel="Delete"
+        title={t('admin.deleteUserTitle')}
+        message={t('admin.deleteUserMsg', { name: deleteTarget?.full_name })}
+        confirmLabel={t('app.delete')}
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}

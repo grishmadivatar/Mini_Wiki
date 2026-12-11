@@ -1,12 +1,16 @@
 """Document management endpoints: upload, list, retrieve, update, delete, summarize,
 recommendations. Upload/update/delete are admin-only; viewing is permission-filtered."""
 from datetime import date
+from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.ai import document_loader
 from app.ai.rag_pipeline import ingest_document
+from app.core.config import settings
 from app.core.dependencies import get_optional_current_user, require_admin, require_editor_or_admin
 from app.database.connection import get_db, session_scope
 from app.models.document import DocumentVisibility
@@ -109,6 +113,34 @@ def list_documents(
     )
 
 
+_MEDIA_TYPES = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "txt": "text/plain; charset=utf-8",
+    "md": "text/markdown; charset=utf-8",
+    "html": "text/html; charset=utf-8",
+    "htm": "text/html; charset=utf-8",
+}
+
+
+def _resolve_document_path(document) -> Optional[Path]:
+    """Resolve the backing file path on disk without allowing directory traversal."""
+    if not getattr(document, "file_path", None):
+        return None
+    if getattr(document, "source", "upload") == "directory":
+        kb_root = settings.knowledge_base_path.resolve()
+        candidate = (kb_root / document.file_path).resolve()
+        if not candidate.is_relative_to(kb_root):
+            return None
+        return candidate
+    candidate = Path(document.file_path)
+    if not candidate.is_absolute():
+        candidate = (Path.cwd() / candidate).resolve()
+    else:
+        candidate = candidate.resolve()
+    return candidate
+
+
 @router.get("/{document_id}", response_model=DocumentOut)
 def get_document(
     document_id: str,
@@ -119,7 +151,50 @@ def get_document(
     if not document:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
     _require_access(db, document, current_user)
-    return DocumentOut.model_validate(document)
+
+    out = DocumentOut.model_validate(document)
+    resolved = _resolve_document_path(document)
+    if resolved and resolved.is_file():
+        ext = (document.file_type or resolved.suffix.lstrip(".")).lower()
+        if not out.content_text:
+            try:
+                sections = document_loader.load_document(str(resolved), ext)
+                out.content_text = document_loader.extract_full_text(sections)
+            except Exception:
+                pass
+        if ext == "md":
+            try:
+                out.raw_content = resolved.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                pass
+    return out
+
+
+@router.get("/{document_id}/file")
+def get_document_file(
+    document_id: str,
+    download: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    document = document_repository.get_by_id(db, document_id)
+    if not document:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    _require_access(db, document, current_user)
+
+    resolved = _resolve_document_path(document)
+    if not resolved or not resolved.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document source file not found")
+
+    ext = (document.file_type or resolved.suffix.lstrip(".")).lower()
+    media_type = _MEDIA_TYPES.get(ext, "application/octet-stream")
+    disposition = "attachment" if download else "inline"
+    safe_name = (document.file_name or resolved.name).replace('"', "_")
+    return FileResponse(
+        path=str(resolved),
+        media_type=media_type,
+        headers={"Content-Disposition": f'{disposition}; filename="{safe_name}"'},
+    )
 
 
 @router.put("/{document_id}", response_model=DocumentOut)

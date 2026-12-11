@@ -1,16 +1,18 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import Button from './Button.jsx';
+import { useTranslation } from '../../hooks/useTranslation.js';
 import './Modal.css';
 
 export function Modal({ open, title, onClose, children, footer }) {
+  const { t } = useTranslation();
   if (!open) return null;
   return (
     <div className="modal-overlay" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal__header">
           <h3>{title}</h3>
-          <button type="button" className="modal__close" aria-label="Close dialog" onClick={onClose}>
+          <button type="button" className="modal__close" aria-label={t('app.close')} onClick={onClose}>
             <X size={18} />
           </button>
         </div>
@@ -23,27 +25,28 @@ export function Modal({ open, title, onClose, children, footer }) {
 
 export function ConfirmDialog({
   open,
-  title = 'Please confirm',
+  title,
   message,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   danger = true,
   loading = false,
   onConfirm,
   onCancel,
 }) {
+  const { t } = useTranslation();
   return (
     <Modal
       open={open}
-      title={title}
+      title={title || t('app.confirm')}
       onClose={onCancel}
       footer={
         <>
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
-            {cancelLabel}
+            {cancelLabel || t('app.cancel')}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
-            {confirmLabel}
+            {confirmLabel || t('app.confirm')}
           </Button>
         </>
       }

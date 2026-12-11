@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FileText, FolderOpen } from 'lucide-react';
 import Badge from '../common/Badge.jsx';
+import { useTranslation } from '../../hooks/useTranslation.js';
+import { LAST_SEARCH_KEY } from '../../utils/constants';
 import './SearchResultCard.css';
 
 function highlightText(text, terms = []) {
@@ -26,7 +28,8 @@ function highlightText(text, terms = []) {
   );
 }
 
-export function SearchResultCard({ result, query = '' }) {
+export function SearchResultCard({ result, query = '', returnTo = '' }) {
+  const { t } = useTranslation();
   const terms =
     result.matched_terms && result.matched_terms.length > 0
       ? result.matched_terms
@@ -35,13 +38,29 @@ export function SearchResultCard({ result, query = '' }) {
           .split(/\s+/)
           .filter((t) => t.length >= 2);
 
+  function handleOpen() {
+    if (!returnTo) return;
+    try {
+      sessionStorage.setItem(LAST_SEARCH_KEY, returnTo);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   return (
-    <Link to={`/knowledge-base/${result.document_id}`} className="search-result-card">
+    <Link
+      to={`/knowledge-base/${result.document_id}`}
+      state={returnTo ? { fromSearch: returnTo } : undefined}
+      onClick={handleOpen}
+      className="search-result-card"
+    >
       <div className="row-between" style={{ flexWrap: 'wrap' }}>
         <h3 className="search-result-card__title">{highlightText(result.title, terms)}</h3>
         <div className="row">
-          {result.page_number ? <Badge tone="default">Page {result.page_number}</Badge> : null}
-          <Badge tone="info">{Math.round((result.score || 0) * 100)}% match</Badge>
+          {result.page_number ? (
+            <Badge tone="default">{t('search.pageLabel', { page: result.page_number })}</Badge>
+          ) : null}
+          <Badge tone="info">{t('search.matchLabel', { score: Math.round((result.score || 0) * 100) })}</Badge>
         </div>
       </div>
 
@@ -54,7 +73,7 @@ export function SearchResultCard({ result, query = '' }) {
         ) : null}
         {result.source === 'directory' ? (
           <span className="row">
-            <FolderOpen size={13} /> Knowledge Directory
+            <FolderOpen size={13} /> {t('search.knowledgeDirBadge')}
           </span>
         ) : null}
       </div>
@@ -72,6 +91,8 @@ export function SearchResultCard({ result, query = '' }) {
           ))}
         </div>
       ) : null}
+
+      <div className="search-result-card__action">{t('kb.openDocument')}</div>
     </Link>
   );
 }

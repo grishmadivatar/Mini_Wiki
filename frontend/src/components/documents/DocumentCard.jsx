@@ -4,6 +4,7 @@ import { FileText, Lock, Globe2 } from 'lucide-react';
 import Badge from '../common/Badge.jsx';
 import TagList from './TagList.jsx';
 import { formatDate } from '../../utils/helpers';
+import { LAST_SEARCH_KEY } from '../../utils/constants';
 import './DocumentCard.css';
 
 const STATUS_TONE = {
@@ -14,8 +15,16 @@ const STATUS_TONE = {
 };
 
 export function DocumentCard({ document }) {
+  function clearSearchOrigin() {
+    try {
+      sessionStorage.removeItem(LAST_SEARCH_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   return (
-    <Link to={`/knowledge-base/${document.id}`} className="document-card">
+    <Link to={`/knowledge-base/${document.id}`} onClick={clearSearchOrigin} className="document-card">
       <div className="document-card__icon">
         <FileText size={20} />
       </div>

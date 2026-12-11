@@ -10,6 +10,7 @@ import SearchResultCard from '../components/search/SearchResultCard.jsx';
 import ArticleCard from '../components/articles/ArticleCard.jsx';
 import { Select } from '../components/common/FormField.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import { useToast } from '../components/common/ToastProvider.jsx';
 import articleService from '../services/articleService';
 import categoryService from '../services/categoryService';
@@ -19,16 +20,20 @@ import { ROLES } from '../utils/constants';
 
 export function Search() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const toast = useToast();
   const canManageContent = user?.role === ROLES.ADMIN || user?.role === ROLES.EDITOR;
   const canRefresh = canManageContent;
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [mode, setMode] = useState('keyword');
+  const initialMode = searchParams.get('mode');
+  const [mode, setMode] = useState(
+    initialMode === 'semantic' || initialMode === 'articles' ? initialMode : 'keyword'
+  );
   const [query, setQuery] = useState(searchParams.get('q') || '');
-  const [categoryId, setCategoryId] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [tags, setTags] = useState('');
+  const [categoryId, setCategoryId] = useState(searchParams.get('category_id') || '');
+  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || '');
+  const [tags, setTags] = useState(searchParams.get('tags') || '');
   const [categories, setCategories] = useState([]);
   const [results, setResults] = useState(null);
   const [articleResults, setArticleResults] = useState(null);
@@ -44,21 +49,37 @@ export function Search() {
 
   useEffect(() => {
     const initialQ = searchParams.get('q');
-    if (initialQ) {
-      handleSearch(initialQ, 'keyword');
+    const urlMode = searchParams.get('mode');
+    const resolvedMode =
+      urlMode === 'semantic' || urlMode === 'articles' ? urlMode : 'keyword';
+    const hasArticleFilters =
+      resolvedMode === 'articles' &&
+      Boolean(searchParams.get('category_id') || searchParams.get('status') || searchParams.get('tags'));
+    if (initialQ || hasArticleFilters) {
+      handleSearch(initialQ || '', resolvedMode);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function buildSearchParams({ q, activeMode, category, status, tagText }) {
+    const next = new URLSearchParams();
+    if (q) next.set('q', q);
+    if (activeMode && activeMode !== 'keyword') next.set('mode', activeMode);
+    if (category) next.set('category_id', category);
+    if (activeMode === 'articles' && status) next.set('status', status);
+    if (activeMode !== 'semantic' && tagText) next.set('tags', tagText);
+    return next;
+  }
 
   async function handleSearch(initialQuery, explicitMode) {
     const activeMode = explicitMode || mode;
     const q = (initialQuery ?? query).trim();
     if (activeMode !== 'articles' && !q) {
-      setValidationMsg('Please enter a search keyword or phrase.');
+      setValidationMsg(t('search.enterKeyword'));
       return;
     }
     if (activeMode === 'articles' && !q && !categoryId && !statusFilter && !tags.trim()) {
-      setValidationMsg('Enter a keyword or select a filter to search articles.');
+      setValidationMsg(t('search.enterArticleFilter'));
       return;
     }
 
@@ -88,11 +109,16 @@ export function Search() {
         setResults(res);
         setArticleResults(null);
       }
-      if (q) {
-        setSearchParams({ q }, { replace: true });
-      }
+      const nextParams = buildSearchParams({
+        q,
+        activeMode,
+        category: categoryId,
+        status: statusFilter,
+        tagText: tags.trim(),
+      });
+      setSearchParams(nextParams, { replace: true });
     } catch (err) {
-      setError(getErrorMessage(err, 'Search failed. Please try again.'));
+      setError(getErrorMessage(err, t('search.failedMsg')));
     } finally {
       setLoading(false);
     }
@@ -111,13 +137,18 @@ export function Search() {
     try {
       const stats = await searchService.refreshIndex();
       toast.success(
-        `Index refreshed: ${stats.added} added, ${stats.updated} updated, ${stats.deleted} removed (${stats.total_indexed} total).`
+        t('search.refreshedToast', {
+          added: stats.added,
+          updated: stats.updated,
+          deleted: stats.deleted,
+          total: stats.total_indexed,
+        })
       );
       if (query.trim() && mode !== 'articles') {
         handleSearch(query, mode);
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not refresh knowledge index.'));
+      toast.error(getErrorMessage(err, t('search.refreshError')));
     } finally {
       setRefreshing(false);
     }
@@ -133,17 +164,17 @@ export function Search() {
       <div className="page-header">
         <div>
           <h1>
-            <SearchIcon size={22} /> Search Knowledge Base
+            <SearchIcon size={22} /> {t('search.title')}
           </h1>
           <p className="page-subtitle">
-            Search across PDF, DOCX, TXT, Markdown, and HTML files in the central knowledge directory and wiki articles.
+            {t('search.subtitle')}
           </p>
         </div>
         <div className="row" style={{ flexWrap: 'wrap' }}>
           <SearchModeToggle mode={mode} onChange={handleModeChange} />
           {canRefresh ? (
             <Button variant="secondary" icon={RefreshCw} onClick={handleRefreshIndex} loading={refreshing}>
-              Refresh Index
+              {t('search.refreshIndex')}
             </Button>
           ) : null}
         </div>
@@ -155,10 +186,10 @@ export function Search() {
           style={{ flex: 2, minWidth: 240 }}
           placeholder={
             mode === 'semantic'
-              ? 'Search by topic or natural-language query…'
+              ? t('search.placeholderSemantic')
               : mode === 'articles'
-              ? 'Search wiki articles by title or keyword…'
-              : 'Search keywords or "exact phrase" across documents…'
+              ? t('search.placeholderArticles')
+              : t('search.placeholderKeyword')
           }
           value={query}
           onChange={(e) => {
@@ -167,12 +198,12 @@ export function Search() {
           }}
         />
         <Select
-          aria-label="Category"
+          aria-label={t('kb.category')}
           style={{ flex: 1, minWidth: 150 }}
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
         >
-          <option value="">All categories</option>
+          <option value="">{t('search.allCategories')}</option>
           {categories.map((cat) => (
             <option key={cat.id} value={cat.id}>
               {cat.name}
@@ -181,28 +212,28 @@ export function Search() {
         </Select>
         {mode === 'articles' && canManageContent ? (
           <Select
-            aria-label="Status"
+            aria-label={t('kb.status')}
             style={{ flex: 1, minWidth: 140 }}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
-            <option value="">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
-            <option value="archived">Archived</option>
+            <option value="">{t('search.allStatuses')}</option>
+            <option value="draft">{t('articles.draft')}</option>
+            <option value="published">{t('articles.published')}</option>
+            <option value="archived">{t('articles.archived')}</option>
           </Select>
         ) : null}
         {mode !== 'semantic' ? (
           <input
             className="input"
             style={{ flex: 1, minWidth: 150 }}
-            placeholder="Tags (comma-separated)"
+            placeholder={t('search.tagsPlaceholder')}
             value={tags}
             onChange={(e) => setTags(e.target.value)}
           />
         ) : null}
         <Button type="submit" icon={SearchIcon} loading={loading}>
-          Search
+          {t('app.search')}
         </Button>
       </form>
 
@@ -213,37 +244,49 @@ export function Search() {
       ) : null}
 
       {loading ? (
-        <Spinner center label="Searching knowledge directory…" />
+        <Spinner center label={t('search.searching')} />
       ) : error ? (
-        <EmptyState icon={SearchX} title="Search failed" message={error} />
+        <EmptyState icon={SearchX} title={t('search.failedTitle')} message={error} />
       ) : !hasSearched ? (
         <EmptyState
           icon={SearchIcon}
-          title="Search your knowledge directory"
-          message='Enter a keyword or "exact phrase" (e.g. "remote work" or Kubernetes) to find relevant excerpts and page references.'
+          title={t('search.emptyTitle')}
+          message={t('search.emptyMsg')}
         />
       ) : mode === 'articles' && articleResults ? (
         articleResults.items.length === 0 ? (
           <EmptyState
             icon={SearchX}
-            title="No published articles found."
-            message="Try different keywords or filters."
+            title={t('search.noResultsTitle')}
+            message={t('search.noResultsMsg')}
           />
         ) : (
           <div className="stack">
             <p className="text-muted">
-              {articleResults.total} article{articleResults.total === 1 ? '' : 's'} found
+              {t(articleResults.total === 1 ? 'search.articleFound' : 'search.articlesFound', {
+                count: articleResults.total,
+              })}
             </p>
             {articleResults.items.map((article) => (
-              <ArticleCard key={article.id} article={article} />
+              <ArticleCard
+                key={article.id}
+                article={article}
+                returnTo={`/search?${buildSearchParams({
+                  q: query.trim(),
+                  activeMode: mode,
+                  category: categoryId,
+                  status: statusFilter,
+                  tagText: tags.trim(),
+                }).toString()}`}
+              />
             ))}
           </div>
         )
       ) : results && results.results.length === 0 ? (
         <EmptyState
           icon={SearchX}
-          title="No relevant information found in the knowledge directory."
-          message="Try another keyword, phrase, or clear category filters."
+          title={t('search.noResultsTitle')}
+          message={t('search.noResultsMsg')}
         />
       ) : results ? (
         <div>
@@ -251,18 +294,32 @@ export function Search() {
             <Card className="search-answer-card">
               <div className="row" style={{ marginBottom: 8 }}>
                 <BookOpenCheck size={18} style={{ color: 'var(--color-accent)' }} />
-                <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Grounded Answer from Documents</h2>
+                <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{t('search.groundedAnswer')}</h2>
               </div>
               <div className="search-answer-card__body">{results.answer}</div>
             </Card>
           ) : null}
 
           <p className="text-muted" style={{ marginBottom: 10 }}>
-            {results.results.length} relevant document{results.results.length === 1 ? '' : 's'} for "{results.query}" (
-            {results.mode} search)
+            {t(results.results.length === 1 ? 'search.docFound' : 'search.docsFound', {
+              count: results.results.length,
+              query: results.query,
+              mode: results.mode,
+            })}
           </p>
           {results.results.map((result) => (
-            <SearchResultCard key={result.document_id} result={result} query={results.query} />
+            <SearchResultCard
+              key={result.document_id}
+              result={result}
+              query={results.query}
+              returnTo={`/search?${buildSearchParams({
+                q: (results.query || query).trim(),
+                activeMode: mode,
+                category: categoryId,
+                status: statusFilter,
+                tagText: tags.trim(),
+              }).toString()}`}
+            />
           ))}
         </div>
       ) : null}

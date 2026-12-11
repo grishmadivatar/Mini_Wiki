@@ -3,13 +3,16 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { BookMarked, LogIn } from 'lucide-react';
 import FormField, { Input, Select } from '../components/common/FormField.jsx';
 import Button from '../components/common/Button.jsx';
+import LanguageSelector from '../components/common/LanguageSelector.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import { useToast } from '../components/common/ToastProvider.jsx';
 import { getErrorMessage } from '../utils/helpers';
 import { ROLES } from '../utils/constants';
 
 export function Login() {
   const { login } = useAuth();
+  const { t } = useTranslation();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -21,9 +24,9 @@ export function Login() {
 
   function validate() {
     const next = {};
-    if (!email.trim()) next.email = 'Email is required.';
-    else if (!/^\S+@\S+\.\S+$/.test(email)) next.email = 'Enter a valid email address.';
-    if (!password) next.password = 'Password is required.';
+    if (!email.trim()) next.email = t('auth.emailRequired');
+    else if (!/^\S+@\S+\.\S+$/.test(email)) next.email = t('auth.emailInvalid');
+    if (!password) next.password = t('auth.passwordRequired');
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -49,10 +52,10 @@ export function Login() {
     try {
       const data = await login(email.trim(), password, role || undefined);
       const actualRole = (data?.user?.role || '').toLowerCase();
-      toast.success(`Signed in as ${actualRole.toUpperCase()}.`);
+      toast.success(t('auth.signedInAs', { role: t(`roles.${actualRole}`) }));
       navigate(resolveDestination(actualRole), { replace: true });
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Invalid email, password, or role.'));
+      toast.error(getErrorMessage(err, t('auth.loginError')));
     } finally {
       setSubmitting(false);
     }
@@ -61,14 +64,17 @@ export function Login() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-card__brand">
-          <BookMarked size={26} />
-          Mini Wiki
+        <div className="row-between" style={{ marginBottom: 8 }}>
+          <div className="auth-card__brand" style={{ marginBottom: 0 }}>
+            <BookMarked size={26} />
+            {t('app.brand')}
+          </div>
+          <LanguageSelector compact />
         </div>
-        <h2>Sign in to your account</h2>
-        <p className="text-muted">Admin and Editor sign-in for knowledge base management.</p>
+        <h2>{t('auth.signInTitle')}</h2>
+        <p className="text-muted">{t('auth.signInSubtitle')}</p>
         <form onSubmit={handleSubmit} noValidate>
-          <FormField label="Email" required error={errors.email} htmlFor="login-email">
+          <FormField label={t('auth.email')} required error={errors.email} htmlFor="login-email">
             <Input
               id="login-email"
               type="email"
@@ -77,7 +83,7 @@ export function Login() {
               autoComplete="username"
             />
           </FormField>
-          <FormField label="Password" required error={errors.password} htmlFor="login-password">
+          <FormField label={t('auth.password')} required error={errors.password} htmlFor="login-password">
             <Input
               id="login-password"
               type="password"
@@ -87,25 +93,25 @@ export function Login() {
             />
           </FormField>
           <FormField
-            label="Role"
+            label={t('auth.role')}
             htmlFor="login-role"
-            hint="Verified against your assigned account role on the server."
+            hint={t('auth.roleLoginHint')}
           >
             <Select id="login-role" value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="">Auto (Use Assigned Account Role)</option>
-              <option value={ROLES.ADMIN}>Admin</option>
-              <option value={ROLES.EDITOR}>Editor</option>
-              <option value={ROLES.VIEWER}>Viewer</option>
+              <option value="">{t('roles.autoRole')}</option>
+              <option value={ROLES.ADMIN}>{t('roles.admin')}</option>
+              <option value={ROLES.EDITOR}>{t('roles.editor')}</option>
+              <option value={ROLES.VIEWER}>{t('roles.viewer')}</option>
             </Select>
           </FormField>
           <Button type="submit" icon={LogIn} loading={submitting} className="auth-card__submit">
-            Sign In
+            {t('auth.signIn')}
           </Button>
         </form>
         <div className="auth-card__footer">
-          Don't have an account? <Link to="/register">Create one</Link>
+          {t('auth.noAccount')} <Link to="/register">{t('auth.createOne')}</Link>
           <div style={{ marginTop: 8 }}>
-            <Link to="/dashboard">Continue as Public Viewer →</Link>
+            <Link to="/dashboard">{t('auth.continueViewer')}</Link>
           </div>
         </div>
       </div>

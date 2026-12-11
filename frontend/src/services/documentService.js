@@ -2,7 +2,15 @@ import api from './api';
 
 export const documentService = {
   list: (params = {}) => api.get('/documents', { params }).then((r) => r.data),
-  get: (id) => api.get(`/documents/${id}`).then((r) => r.data),
+  get: (id) => api.get(`/documents/${id}`, { _skipAuthRedirect: true }).then((r) => r.data),
+  getFileBlob: (id, download = false) =>
+    api
+      .get(`/documents/${id}/file`, {
+        params: download ? { download: true } : undefined,
+        responseType: 'blob',
+        _skipAuthRedirect: true,
+      })
+      .then((r) => r.data),
   upload: (formData, onUploadProgress) =>
     api
       .post('/documents/upload', formData, {

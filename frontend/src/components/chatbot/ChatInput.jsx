@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Send } from 'lucide-react';
+import { useTranslation } from '../../hooks/useTranslation.js';
 import './ChatInput.css';
 
 export function ChatInput({ onSend, disabled }) {
+  const { t } = useTranslation();
   const [value, setValue] = useState('');
 
   function handleSubmit(e) {
@@ -23,14 +25,14 @@ export function ChatInput({ onSend, disabled }) {
     <form className="chat-input" onSubmit={handleSubmit}>
       <textarea
         className="chat-input__textarea"
-        placeholder="Ask a question about your organization's knowledge base…"
+        placeholder={t('chat.inputPlaceholder')}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
         rows={1}
         disabled={disabled}
       />
-      <button type="submit" className="chat-input__send" disabled={disabled || !value.trim()} aria-label="Send message">
+      <button type="submit" className="chat-input__send" disabled={disabled || !value.trim()} aria-label={t('chat.sendAria')}>
         <Send size={18} />
       </button>
     </form>

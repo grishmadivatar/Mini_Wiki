@@ -7,11 +7,21 @@
   padding: var(--space-3);
   color: var(--color-text);
   margin-bottom: var(--space-2);
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
 .search-result-card:hover {
   box-shadow: var(--shadow-elevated);
+  border-color: var(--color-accent);
   text-decoration: none;
+}
+
+.search-result-card__action {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-accent);
 }
 
 .search-result-card__title {

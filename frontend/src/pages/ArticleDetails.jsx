@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Archive,
@@ -22,16 +22,32 @@ import TagList from '../components/documents/TagList.jsx';
 import MarkdownViewer from '../components/articles/MarkdownViewer.jsx';
 import { ARTICLE_STATUS_TONE } from '../components/articles/ArticleCard.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import { useToast } from '../components/common/ToastProvider.jsx';
 import articleService from '../services/articleService';
 import { formatDate, getErrorMessage } from '../utils/helpers';
-import { ROLES } from '../utils/constants';
+import { LAST_SEARCH_KEY, ROLES } from '../utils/constants';
+
+function getSavedSearchUrl() {
+  try {
+    const val = sessionStorage.getItem(LAST_SEARCH_KEY);
+    return val && val.startsWith('/search') ? val : '';
+  } catch {
+    return '';
+  }
+}
 
 export function ArticleDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const toast = useToast();
+  const fromSearch =
+    (typeof location.state?.fromSearch === 'string' && location.state.fromSearch.startsWith('/search')
+      ? location.state.fromSearch
+      : '') || getSavedSearchUrl();
 
   const canEdit = user?.role === ROLES.ADMIN || user?.role === ROLES.EDITOR;
   const isAdmin = user?.role === ROLES.ADMIN;
@@ -68,7 +84,7 @@ export function ArticleDetails() {
           setFromVersion(String(vers[0].version_no));
         }
       } catch (err) {
-        if (!cancelled) setError(getErrorMessage(err, 'Could not load this article.'));
+        if (!cancelled) setError(getErrorMessage(err, t('articles.loadError')));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -78,16 +94,16 @@ export function ArticleDetails() {
     return () => {
       cancelled = true;
     };
-  }, [id, isAdmin]);
+  }, [id, isAdmin, t]);
 
   async function handleSoftDelete() {
     setDeleting(true);
     try {
       await articleService.remove(id);
-      toast.success('Article archived and soft-deleted.');
+      toast.success(t('articles.archivedToast'));
       navigate('/articles');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not archive this article.'));
+      toast.error(getErrorMessage(err, t('articles.archiveError')));
     } finally {
       setDeleting(false);
       setDeleteOpen(false);
@@ -98,9 +114,9 @@ export function ArticleDetails() {
     try {
       const restored = await articleService.restore(id);
       setArticle(restored);
-      toast.success('Article restored.');
+      toast.success(t('articles.restoredToast'));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not restore this article.'));
+      toast.error(getErrorMessage(err, t('articles.restoreError')));
     }
   }
 
@@ -109,7 +125,7 @@ export function ArticleDetails() {
       const full = await articleService.getVersion(id, version.id);
       setSelectedVersion(full);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not load version snapshot.'));
+      toast.error(getErrorMessage(err, t('articles.snapshotError')));
     }
   }
 
@@ -118,41 +134,62 @@ export function ArticleDetails() {
     navigate(`/articles/${id}/compare?from=${fromVersion}&to=${toVersion}`);
   }
 
-  if (loading) return <Spinner center label="Loading article…" />;
+  if (loading) return <Spinner center label={t('articles.loading')} />;
   if (error || !article) {
     return (
       <div className="page">
-        <EmptyState icon={FileX} title="Article not found" message={error || 'This article may have been archived.'} />
+        <div className="row" style={{ marginBottom: 16 }}>
+          {fromSearch ? (
+            <Button variant="secondary" icon={ArrowLeft} onClick={() => navigate(fromSearch)}>
+              {t('kb.backToSearch')}
+            </Button>
+          ) : null}
+          <Button variant="ghost" icon={ArrowLeft} onClick={() => navigate('/articles')}>
+            {t('articles.allArticles')}
+          </Button>
+        </div>
+        <EmptyState icon={FileX} title={t('articles.noArticlesTitle')} message={error || t('articles.loadError')} />
       </div>
     );
   }
 
+  const articleStatusLabel = ['draft', 'published', 'archived'].includes(article.status)
+    ? t(`articles.${article.status}`)
+    : article.status;
+
   return (
     <div className="page">
-      <Button variant="ghost" icon={ArrowLeft} onClick={() => navigate('/articles')}>
-        All Articles
-      </Button>
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        {fromSearch ? (
+          <Button variant="secondary" icon={ArrowLeft} onClick={() => navigate(fromSearch)}>
+            {t('kb.backToSearch')}
+          </Button>
+        ) : null}
+        <Button variant="ghost" icon={ArrowLeft} onClick={() => navigate('/articles')}>
+          {t('articles.allArticles')}
+        </Button>
+      </div>
 
       <div className="page-header" style={{ marginTop: 12 }}>
         <div>
           <div className="row" style={{ flexWrap: 'wrap', marginBottom: 6 }}>
-            <Badge tone={ARTICLE_STATUS_TONE[article.status] || 'default'}>{article.status}</Badge>
+            <Badge tone={ARTICLE_STATUS_TONE[article.status] || 'default'}>{articleStatusLabel}</Badge>
             {article.category ? (
               <Link to={`/articles?category_id=${article.category.id}`}>
                 <Badge tone="default">{article.category.name}</Badge>
               </Link>
             ) : (
-              <Badge tone="default">Uncategorized</Badge>
+              <Badge tone="default">{t('kb.uncategorized')}</Badge>
             )}
             <Badge tone="info">
               <GitBranch size={12} /> v{article.current_version}
             </Badge>
-            {article.is_deleted ? <Badge tone="danger">Soft-deleted</Badge> : null}
+            {article.is_deleted ? <Badge tone="danger">{t('articles.softDeletedBadge')}</Badge> : null}
           </div>
           <h1>{article.title}</h1>
           <p className="page-subtitle">
-            Created by {article.author?.full_name || 'Unknown'} on {formatDate(article.created_at)} · Last updated{' '}
-            {formatDate(article.updated_at)}
+            {t('articles.byAuthor', { name: article.author?.full_name || '—' })} ·{' '}
+            {formatDate(article.created_at)} · {t('articles.updatedAt', { date: formatDate(article.updated_at) })}
           </p>
         </div>
 
@@ -160,18 +197,18 @@ export function ArticleDetails() {
           {canEdit && !article.is_deleted ? (
             <Link to={`/articles/${article.id}/edit`}>
               <Button variant="secondary" icon={Pencil}>
-                Edit
+                {t('app.edit')}
               </Button>
             </Link>
           ) : null}
           {isAdmin && !article.is_deleted ? (
             <Button variant="danger" icon={Archive} onClick={() => setDeleteOpen(true)}>
-              Archive / Delete
+              {t('articles.archiveDelete')}
             </Button>
           ) : null}
           {isAdmin && article.is_deleted ? (
             <Button variant="secondary" icon={RotateCcw} onClick={handleRestore}>
-              Restore
+              {t('articles.restore')}
             </Button>
           ) : null}
         </div>
@@ -188,7 +225,7 @@ export function ArticleDetails() {
         <Card>
           <div className="row-between" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
             <h2 className="row" style={{ margin: 0 }}>
-              <History size={18} /> Version History ({versions.length})
+              <History size={18} /> {t('articles.versionHistory', { count: versions.length })}
             </h2>
             {versions.length >= 2 ? (
               <div className="row" style={{ flexWrap: 'wrap' }}>
@@ -204,7 +241,7 @@ export function ArticleDetails() {
                     </option>
                   ))}
                 </Select>
-                <span className="text-muted">to</span>
+                <span className="text-muted">→</span>
                 <Select
                   aria-label="To version"
                   value={toVersion}
@@ -218,24 +255,24 @@ export function ArticleDetails() {
                   ))}
                 </Select>
                 <Button variant="secondary" icon={GitCompare} onClick={handleCompare}>
-                  Compare Versions
+                  {t('articles.compareVersions')}
                 </Button>
               </div>
             ) : null}
           </div>
 
           {versions.length === 0 ? (
-            <p className="text-muted">No versions recorded yet.</p>
+            <p className="text-muted">{t('articles.noVersions')}</p>
           ) : (
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Version</th>
-                  <th>Status</th>
-                  <th>Updated By</th>
-                  <th>Updated On</th>
-                  <th>Change Summary</th>
-                  <th>Snapshot</th>
+                  <th>{t('articles.versionCol')}</th>
+                  <th>{t('kb.status')}</th>
+                  <th>{t('articles.updatedByCol')}</th>
+                  <th>{t('articles.updatedOnCol')}</th>
+                  <th>{t('articles.summaryCol')}</th>
+                  <th>{t('articles.snapshotCol')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -256,7 +293,7 @@ export function ArticleDetails() {
                     <td>{v.change_summary || '—'}</td>
                     <td>
                       <Button variant="ghost" onClick={() => handleViewSnapshot(v)}>
-                        View
+                        {t('app.view')}
                       </Button>
                     </td>
                   </tr>
@@ -269,9 +306,9 @@ export function ArticleDetails() {
 
       <ConfirmDialog
         open={deleteOpen}
-        title="Archive & soft delete article"
-        message={`Are you sure you want to archive and soft-delete "${article.title}"?`}
-        confirmLabel="Archive / Delete"
+        title={t('articles.archiveTitle')}
+        message={t('articles.archiveMsg', { title: article.title })}
+        confirmLabel={t('articles.archiveDelete')}
         loading={deleting}
         onConfirm={handleSoftDelete}
         onCancel={() => setDeleteOpen(false)}
@@ -279,7 +316,11 @@ export function ArticleDetails() {
 
       <Modal
         open={Boolean(selectedVersion)}
-        title={selectedVersion ? `Version ${selectedVersion.version_no} Snapshot` : 'Version Snapshot'}
+        title={
+          selectedVersion
+            ? t('articles.snapshotTitle', { version: selectedVersion.version_no })
+            : t('articles.snapshotCol')
+        }
         onClose={() => setSelectedVersion(null)}
         footer={
           <Button variant="secondary" onClick={() => setSelectedVersion(null)}>

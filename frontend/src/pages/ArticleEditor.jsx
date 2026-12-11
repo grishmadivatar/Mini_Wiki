@@ -7,6 +7,7 @@ import Spinner from '../components/common/Spinner.jsx';
 import FormField, { Input, Select, Textarea } from '../components/common/FormField.jsx';
 import MarkdownViewer from '../components/articles/MarkdownViewer.jsx';
 import { useToast } from '../components/common/ToastProvider.jsx';
+import { useTranslation } from '../hooks/useTranslation.js';
 import articleService from '../services/articleService';
 import categoryService from '../services/categoryService';
 import { getErrorMessage } from '../utils/helpers';
@@ -16,6 +17,7 @@ export function ArticleEditor() {
   const isEditing = Boolean(id);
   const navigate = useNavigate();
   const toast = useToast();
+  const { t } = useTranslation();
 
   const [categories, setCategories] = useState([]);
   const [title, setTitle] = useState('');
@@ -49,7 +51,7 @@ export function ArticleEditor() {
         setStatus(article.status || 'draft');
       } catch (err) {
         if (!cancelled) {
-          toast.error(getErrorMessage(err, 'Could not load article for editing.'));
+          toast.error(getErrorMessage(err, t('articles.loadEditError')));
           navigate('/articles');
         }
       } finally {
@@ -61,12 +63,12 @@ export function ArticleEditor() {
     return () => {
       cancelled = true;
     };
-  }, [id, isEditing, navigate, toast]);
+  }, [id, isEditing, navigate, toast, t]);
 
   function validate() {
     const next = {};
-    if (!title.trim()) next.title = 'Title is required.';
-    if (!content.trim()) next.content = 'Content is required.';
+    if (!title.trim()) next.title = t('kb.titleRequired');
+    if (!content.trim()) next.content = t('articles.contentRequired');
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -90,42 +92,40 @@ export function ArticleEditor() {
       const saved = isEditing
         ? await articleService.update(id, payload)
         : await articleService.create(payload);
-      toast.success(isEditing ? 'Article updated and new version recorded.' : 'Article created.');
+      toast.success(isEditing ? t('articles.updatedToast') : t('articles.createdToast'));
       navigate(`/articles/${saved.id}`);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not save article.'));
+      toast.error(getErrorMessage(err, t('articles.saveError')));
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) return <Spinner center label="Loading article…" />;
+  if (loading) return <Spinner center label={t('articles.loading')} />;
 
   return (
     <div className="page">
       <Button variant="ghost" icon={ArrowLeft} onClick={() => navigate(-1)}>
-        Back
+        {t('app.back')}
       </Button>
 
       <div className="page-header" style={{ marginTop: 12 }}>
         <div>
           <h1>
-            <Pencil size={22} /> {isEditing ? 'Edit Article' : 'Create New Article'}
+            <Pencil size={22} /> {isEditing ? t('articles.editTitle') : t('articles.createTitle')}
           </h1>
           <p className="page-subtitle">
-            {isEditing
-              ? 'Saving changes will automatically record a new version snapshot.'
-              : 'Write a new internal knowledge base article in plain text or Markdown.'}
+            {isEditing ? t('articles.editSubtitle') : t('articles.createSubtitle')}
           </p>
         </div>
         <Button variant="secondary" icon={Eye} onClick={() => setPreview((p) => !p)}>
-          {preview ? 'Edit Mode' : 'Preview Markdown'}
+          {preview ? t('articles.editMode') : t('articles.previewMarkdown')}
         </Button>
       </div>
 
       <Card>
         <form onSubmit={handleSubmit} noValidate>
-          <FormField label="Title" required error={errors.title} htmlFor="article-title">
+          <FormField label={t('kb.titleLabel')} required error={errors.title} htmlFor="article-title">
             <Input
               id="article-title"
               value={title}
@@ -135,9 +135,9 @@ export function ArticleEditor() {
           </FormField>
 
           <div className="grid grid-cols-3">
-            <FormField label="Category" htmlFor="article-category">
+            <FormField label={t('kb.category')} htmlFor="article-category">
               <Select id="article-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">Uncategorized</option>
+                <option value="">{t('kb.uncategorized')}</option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
@@ -146,15 +146,15 @@ export function ArticleEditor() {
               </Select>
             </FormField>
 
-            <FormField label="Status" htmlFor="article-status">
+            <FormField label={t('kb.status')} htmlFor="article-status">
               <Select id="article-status" value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-                <option value="archived">Archived</option>
+                <option value="draft">{t('articles.draft')}</option>
+                <option value="published">{t('articles.published')}</option>
+                <option value="archived">{t('articles.archived')}</option>
               </Select>
             </FormField>
 
-            <FormField label="Tags" htmlFor="article-tags" hint="Comma-separated">
+            <FormField label={t('kb.tagsLabel')} htmlFor="article-tags" hint={t('kb.tagsHint')}>
               <Input
                 id="article-tags"
                 value={tags}
@@ -164,7 +164,7 @@ export function ArticleEditor() {
             </FormField>
           </div>
 
-          <FormField label="Content (Markdown / Plain Text)" required error={errors.content} htmlFor="article-content">
+          <FormField label={t('articles.contentLabel')} required error={errors.content} htmlFor="article-content">
             {preview ? (
               <div
                 style={{
@@ -178,7 +178,7 @@ export function ArticleEditor() {
                 {content.trim() ? (
                   <MarkdownViewer content={content} />
                 ) : (
-                  <p className="text-muted">Nothing to preview yet.</p>
+                  <p className="text-muted">{t('articles.nothingToPreview')}</p>
                 )}
               </div>
             ) : (
@@ -187,15 +187,15 @@ export function ArticleEditor() {
                 rows={12}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder="Write article content here… Supports Markdown headings (#), lists (-), code blocks (```), bold (**text**)."
+                placeholder={t('articles.contentPlaceholder')}
               />
             )}
           </FormField>
 
           <FormField
-            label="Change Summary"
+            label={t('articles.changeSummary')}
             htmlFor="article-change-summary"
-            hint={isEditing ? 'Optional note describing what changed in this version' : 'Optional initial version note'}
+            hint={isEditing ? t('articles.changeSummaryEditHint') : t('articles.changeSummaryNewHint')}
           >
             <Input
               id="article-change-summary"
@@ -207,10 +207,10 @@ export function ArticleEditor() {
 
           <div className="row">
             <Button type="submit" icon={Save} loading={saving}>
-              {isEditing ? 'Save & Record Version' : 'Create Article'}
+              {isEditing ? t('articles.saveAndRecord') : t('articles.createArticleBtn')}
             </Button>
             <Button type="button" variant="secondary" onClick={() => navigate(-1)} disabled={saving}>
-              Cancel
+              {t('app.cancel')}
             </Button>
           </div>
         </form>

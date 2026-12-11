@@ -32,9 +32,11 @@ class DocumentOut(BaseModel):
     title: str
     description: Optional[str] = None
     file_name: str
+    file_path: Optional[str] = None
     file_type: str
     file_size: int
     content_text: Optional[str] = None
+    raw_content: Optional[str] = None
     source: str = "upload"
     status: DocumentStatus
     processing_error: Optional[str] = None
